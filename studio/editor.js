@@ -45,6 +45,7 @@
     posts: [],
     slugManual: false,
     editingExistingSlug: null,
+    rev: "",
     activeBlockIndex: null,
     dirty: false,
     blocks: [],
@@ -1453,6 +1454,7 @@
       }
     }
     state.editingExistingSlug = null;
+    state.rev = "";
     state.activeBlockIndex = null;
     state.dirty = false;
     state.slugManual = false;
@@ -1474,6 +1476,7 @@
 
   function applyLoadedPost(post) {
     state.editingExistingSlug = post.slug;
+    state.rev = post.rev || "";
     state.activeBlockIndex = null;
     state.dirty = false;
     updateExitLink();
@@ -1511,9 +1514,46 @@
           throw new Error(data.error || "Не удалось загрузить статью");
         }
         applyLoadedPost(data.post);
+        if (data.siteIsNewer) warnSiteIsNewer();
       })
       .catch(function (err) {
         setStatus(err.message || "Ошибка загрузки", true);
+      });
+  }
+
+  function warnSiteIsNewer() {
+    setStatus("На сайте есть более новая версия этой статьи", true);
+  }
+
+  // Возврат на вкладку редактора на Маке: забираем правки с сайта и из бота
+  function pullFreshPost() {
+    var slug = state.editingExistingSlug;
+    if (state.mode !== "local" || !slug || document.hidden || state.pulling) return;
+    state.pulling = true;
+    fetch("/api/post?slug=" + encodeURIComponent(slug))
+      .then(function (res) {
+        return res.json();
+      })
+      .then(function (data) {
+        if (!data.ok || state.saving || state.editingExistingSlug !== slug) return;
+        if (data.post.rev === state.rev) {
+          if (data.siteIsNewer) warnSiteIsNewer();
+          return;
+        }
+        if (state.dirty) {
+          warnSiteIsNewer();
+          return;
+        }
+        var scroll = window.scrollY;
+        applyLoadedPost(data.post);
+        window.scrollTo(0, scroll);
+        setStatus("Подтянуты свежие правки", false);
+      })
+      .catch(function () {
+        // Сервер выключен: сообщит кнопка «Сохранить»
+      })
+      .finally(function () {
+        state.pulling = false;
       });
   }
 
@@ -1577,7 +1617,7 @@
     el.toast.hidden = false;
   }
 
-  function saveOrPublish(wantPush) {
+  function saveOrPublish(wantPush, force) {
     if (!state.online) {
       setStatus("Сначала войдите в редактор", true);
       return;
@@ -1606,7 +1646,10 @@
       description: (el.description.value || "").trim(),
       blocks: state.blocks,
       push: Boolean(wantPush),
+      baseRev: slug === state.editingExistingSlug ? state.rev : "",
+      force: force === true,
     };
+    state.saving = true;
 
     el.btnSave.disabled = true;
     el.btnPublish.disabled = true;
@@ -1623,12 +1666,23 @@
             return res.json();
           });
 
+    var retry = false;
     reqPromise
       .then(function (data) {
+        if (data.conflict) {
+          setStatus("Не сохранено: статью изменили в другом месте", true);
+          retry = window.confirm(
+            "Статья с этим адресом уже есть в другой, возможно более новой версии " +
+              "(с сайта, из бота или из другой вкладки).\n\n" +
+              "ОК: заменить её тем, что сейчас на экране.\nОтмена: пока ничего не сохранять."
+          );
+          return;
+        }
         if (!data.ok) {
           throw new Error(data.error || "Ошибка сохранения");
         }
         state.editingExistingSlug = data.slug;
+        state.rev = data.rev || "";
         state.dirty = false;
         updateExitLink();
         state.slugManual = true;
@@ -1658,8 +1712,10 @@
         setStatus(err.message || "Ошибка публикации", true);
       })
       .finally(function () {
+        state.saving = false;
         el.btnSave.disabled = false;
         el.btnPublish.disabled = false;
+        if (retry) saveOrPublish(wantPush, true);
       });
   }
 
@@ -1673,6 +1729,9 @@
   }
 
   function bindEvents() {
+    window.addEventListener("focus", pullFreshPost);
+    document.addEventListener("visibilitychange", pullFreshPost);
+
     // Щелчок по пустому промежутку между блоками
     el.blocks.addEventListener("click", function (event) {
       var target = event.target;

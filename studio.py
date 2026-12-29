@@ -993,6 +993,53 @@ def render_article_html(
 """
 
 
+GIT_LOCK = threading.RLock()
+_last_sync = 0.0
+
+
+def git(*args: str, timeout: int = 10) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", *args], cwd=str(ROOT_DIR), capture_output=True, text=True, timeout=timeout
+    )
+
+
+def sync_from_github(force: bool = False) -> None:
+    """Забирает правки, сделанные на сайте или в боте. Местные правки статей не трогает."""
+    global _last_sync
+    with GIT_LOCK:
+        if not force and time.monotonic() - _last_sync < 4:
+            return
+        try:
+            if git("fetch", "--quiet", timeout=12).returncode != 0:
+                return
+            if git("merge-base", "--is-ancestor", "@{u}", "HEAD").returncode == 0:
+                return
+            if git("merge", "--ff-only", "--quiet", "@{u}").returncode == 0:
+                return
+            # Мешать может список статей: он собирается заново из самих статей
+            if git("diff", "--quiet", "--", "index.html").returncode != 0:
+                git("checkout", "--", "index.html")
+                git("merge", "--ff-only", "--quiet", "@{u}")
+                regenerate_index_html()
+        except (OSError, subprocess.SubprocessError):
+            pass  # нет интернета: работаем с тем, что есть
+        finally:
+            _last_sync = time.monotonic()
+
+
+def site_is_newer(slug: str) -> bool:
+    """На сайте есть правки этой статьи, которые не удалось забрать."""
+    try:
+        return git("diff", "--quiet", "HEAD...@{u}", "--", f"posts/{slug}").returncode == 1
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def post_revision(slug: str) -> str:
+    post_file = POSTS_DIR / slug / "index.html"
+    return hashlib.sha1(post_file.read_bytes()).hexdigest() if post_file.is_file() else ""
+
+
 def run_git_publish(slug: str, title: str) -> tuple[bool, str]:
     remote_info = get_git_remote_info()
     if not remote_info["hasRemote"]:
@@ -1114,6 +1161,7 @@ class StudioHandler(http.server.SimpleHTTPRequestHandler):
         route = parsed.path
 
         if route == "/api/status":
+            sync_from_github()
             remote = get_git_remote_info()
             self._send_json(
                 {
@@ -1133,11 +1181,14 @@ class StudioHandler(http.server.SimpleHTTPRequestHandler):
             if not SLUG_RE.match(slug):
                 self._send_json({"ok": False, "error": "Некорректный адрес (slug) статьи."}, 400)
                 return
+            sync_from_github()
+            revision = post_revision(slug)
             post = read_post(slug, for_editor=True)
             if not post:
                 self._send_json({"ok": False, "error": "Статья не найдена."}, 404)
                 return
-            self._send_json({"ok": True, "post": post})
+            post["rev"] = revision
+            self._send_json({"ok": True, "post": post, "siteIsNewer": site_is_newer(slug)})
             return
 
         super().do_GET()
@@ -1150,10 +1201,12 @@ class StudioHandler(http.server.SimpleHTTPRequestHandler):
             self._handle_upload()
             return
         if route == "/api/publish":
-            self._handle_publish()
+            with GIT_LOCK:
+                self._handle_publish()
             return
         if route == "/api/delete":
-            self._handle_delete()
+            with GIT_LOCK:
+                self._handle_delete()
             return
 
         self._send_json({"ok": False, "error": "Неизвестный endpoint."}, 404)
@@ -1237,6 +1290,19 @@ class StudioHandler(http.server.SimpleHTTPRequestHandler):
         if not is_within(post_dir, POSTS_DIR):
             self._send_json({"ok": False, "error": "Недопустимый путь статьи."}, 400)
             return
+
+        # Не затираем правки, сделанные на сайте, в боте или в другой вкладке
+        sync_from_github(force=True)
+        if "baseRev" in body:
+            stale = site_is_newer(slug)
+            if not body.get("force") and (stale or post_revision(slug) != (body["baseRev"] or "")):
+                self._send_json({"ok": False, "conflict": True, "error": "Статью изменили в другом месте."}, 409)
+                return
+            if stale:
+                # Яна выбрала свою версию: местный файл ниже будет записан заново
+                git("checkout", "--", f"posts/{slug}/index.html")
+                sync_from_github(force=True)
+
         images_dir = post_dir / "images"
         images_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1350,6 +1416,7 @@ class StudioHandler(http.server.SimpleHTTPRequestHandler):
             {
                 "ok": True,
                 "slug": slug,
+                "rev": post_revision(slug),
                 "localUrl": f"../posts/{slug}/",
                 "publicUrl": public_url,
                 "pushed": pushed,
@@ -1404,13 +1471,7 @@ def main() -> int:
     args = parser.parse_args()
 
     POSTS_DIR.mkdir(parents=True, exist_ok=True)
-    try:
-        # Забираем статьи, написанные с телефона
-        subprocess.run(
-            ["git", "pull", "--ff-only"], cwd=str(ROOT_DIR), capture_output=True, timeout=15
-        )
-    except (OSError, subprocess.SubprocessError):
-        pass
+    sync_from_github()
     server = create_server(args.port)
     actual_port = server.server_address[1]
     url = f"http://127.0.0.1:{actual_port}/studio/"
