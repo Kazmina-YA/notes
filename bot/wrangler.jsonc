@@ -6,6 +6,7 @@
   "vars": {
     "REPO": "Kazmina-YA/notes",
     "BRANCH": "main",
-    "SITE_URL": "https://kazmina-ya.github.io/notes"
+    "SITE_URL": "https://yana-blog.pages.dev",
+    "OLD_ORIGIN": "https://kazmina-ya.github.io"
   }
 }

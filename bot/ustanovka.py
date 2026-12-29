@@ -17,7 +17,7 @@ from pathlib import Path
 BOT_DIR = Path(__file__).resolve().parent
 ROOT = BOT_DIR.parent
 REPO = "Kazmina-YA/notes"
-SITE = "https://kazmina-ya.github.io/notes"
+SITE = "https://yana-blog.pages.dev"
 WRANGLER = ["npx", "--yes", "wrangler@4"]
 GH_TOKEN_URL = (
     "https://github.com/settings/personal-access-tokens/new"
@@ -160,6 +160,8 @@ def main():
 
     (ROOT / "studio" / "config.js").write_text(
         "// Заполняется установщиком бота. Секретов здесь нет.\n"
+        "// Публичный адрес сайта: его получают ссылки на статьи.\n"
+        f'window.TL_SITE = "{SITE}";\n'
         f"window.TL_BOT = {json.dumps({'api': api, 'username': username})};\n",
         encoding="utf-8",
     )

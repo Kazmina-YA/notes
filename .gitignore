@@ -6,3 +6,4 @@ bot/.owner
 bot/.wrangler/
 bot/node_modules/
 .dev.vars
+.wrangler/

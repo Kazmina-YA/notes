@@ -376,7 +376,26 @@
     });
   }
 
+  // Прежний адрес ведёт на новый. Из редактора не уводим, если там остался черновик
+  function leaveOldAddress() {
+    var loc = window.location;
+    if (loc.hostname !== "kazmina-ya.github.io" || !/^\/notes(\/|$)/.test(loc.pathname)) {
+      return false;
+    }
+    var path = loc.pathname.replace(/^\/notes/, "") || "/";
+    if (path.indexOf("/studio") === 0) {
+      try {
+        if (window.localStorage.getItem("tl-studio-draft-v1")) return false;
+      } catch (err) {
+        // Хранилище недоступно, значит и черновика нет
+      }
+    }
+    loc.replace("https://yana-blog.pages.dev" + path + loc.search + loc.hash);
+    return true;
+  }
+
   function init() {
+    if (leaveOldAddress()) return;
     initTheme();
     initEditButton();
     initCarousels();

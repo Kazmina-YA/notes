@@ -212,6 +212,7 @@
     var lowOwner = String(owner || "").toLowerCase();
     var lowRepo = String(repo || "").toLowerCase();
     if (!lowOwner || !lowRepo) return "";
+    if (typeof window !== "undefined" && window.TL_SITE) return window.TL_SITE;
     if (lowRepo === lowOwner + ".github.io") {
       return "https://" + lowOwner + ".github.io";
     }

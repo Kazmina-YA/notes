@@ -59,3 +59,7 @@ gh api -X POST repos/Kazmina-YA/ИМЯ-РЕПОЗИТОРИЯ/pages -f source='{
 ```
 
 После этого сайт откроется по адресу `https://kazmina-ya.github.io/ИМЯ-РЕПОЗИТОРИЯ/`, а кнопка **«Опубликовать»** в редакторе будет сама отправлять новые статьи и обновлять ссылки (включая `og:image` для красивого превью в Telegram).
+
+## Публичный адрес
+
+Блог открывается по адресу https://yana-blog.pages.dev. Его отдаёт `site/_worker.js` (Cloudflare Pages), который берёт страницы с GitHub Pages, поэтому GitHub Pages и открытый репозиторий должны оставаться включёнными. Обновить: `npx wrangler@4 pages deploy site --project-name yana-blog --branch main`.

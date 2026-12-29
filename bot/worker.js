@@ -62,8 +62,9 @@ async function checkInitData(env, initData) {
 }
 
 function corsHeaders(env) {
+  const old = env.OLD_ORIGIN && env.requestOrigin === env.OLD_ORIGIN;
   return {
-    "Access-Control-Allow-Origin": new URL(env.SITE_URL).origin,
+    "Access-Control-Allow-Origin": old ? env.OLD_ORIGIN : new URL(env.SITE_URL).origin,
     "Access-Control-Allow-Methods": "GET, POST, PATCH",
     "Access-Control-Allow-Headers":
       "Authorization, Content-Type, Accept, X-GitHub-Api-Version",
@@ -141,9 +142,20 @@ async function handleWebhook(request, env) {
   if (!msg || !msg.from || msg.chat.type !== "private") return new Response("ok");
 
   const site = env.SITE_URL.replace(/\/+$/, "");
+  const telegram = (method, data) =>
+    fetch(`${env.TELEGRAM_API || "https://api.telegram.org"}/bot${env.BOT_TOKEN}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
   let reply;
   if (String(msg.from.id) === String(env.OWNER_ID)) {
     const code = await signToken(env, "code", CODE_TTL);
+    // Кнопка меню всегда ведёт на текущий адрес сайта
+    await telegram("setChatMenuButton", {
+      chat_id: msg.chat.id,
+      menu_button: { type: "web_app", text: "Редактор", web_app: { url: `${site}/studio/` } },
+    });
     reply = {
       text: "Здесь можно писать и править статьи.\n\nКнопка для браузера действует 5 минут. Чтобы получить новую, отправьте любое сообщение.",
       reply_markup: {
@@ -160,16 +172,13 @@ async function handleWebhook(request, env) {
       reply_markup: { inline_keyboard: [[{ text: "Читать", url: `${site}/` }]] },
     };
   }
-  await fetch(`${env.TELEGRAM_API || "https://api.telegram.org"}/bot${env.BOT_TOKEN}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: msg.chat.id, ...reply }),
-  });
+  await telegram("sendMessage", { chat_id: msg.chat.id, ...reply });
   return new Response("ok");
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, baseEnv) {
+    const env = { ...baseEnv, requestOrigin: request.headers.get("Origin") };
     const url = new URL(request.url);
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(env) });

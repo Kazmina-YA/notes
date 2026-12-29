@@ -542,7 +542,18 @@ def get_git_remote_info() -> dict:
             info["pagesBaseUrl"] = f"https://{user.lower()}.github.io"
         else:
             info["pagesBaseUrl"] = f"https://{user.lower()}.github.io/{repo}"
+        info["pagesBaseUrl"] = read_public_site_url() or info["pagesBaseUrl"]
     return info
+
+
+def read_public_site_url() -> str:
+    """Публичный адрес сайта из studio/config.js, общий с редактором на сайте."""
+    try:
+        text = (ROOT_DIR / "studio" / "config.js").read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    m = re.search(r'TL_SITE\s*=\s*"(https://[^"]+)"', text)
+    return m.group(1).rstrip("/") if m else ""
 
 
 def prefix_post_images_for_editor(blocks: list[dict], slug: str) -> list[dict]:
