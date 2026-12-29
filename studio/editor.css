@@ -876,7 +876,14 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin: 4px 0 10px;
+  min-height: 48px;
+  margin: 0 0 6px;
+  border-radius: 6px;
+  cursor: text;
+}
+
+.studio-inserter:hover {
+  background-color: var(--surface);
 }
 
 .studio-inserter button {

@@ -578,10 +578,24 @@
     );
   }
 
-  // Кнопки вставки рядом с фото: туда нельзя поставить курсор и нажать Enter
+  // Щелчок между блоками ставит курсор: в пустой абзац рядом или в новый
+  function writeAt(index) {
+    var near = [index, index - 1].filter(function (i) {
+      var blk = state.blocks[i];
+      return blk && blk.type === "p" && !stripTags(blk.html).trim();
+    });
+    if (near.length) focusBlock(near[0]);
+    else addBlock("p", index);
+  }
+
+  // Строка вставки рядом с фото: щелчок по ней ставит курсор
   function createInserter(index) {
     var box = document.createElement("div");
     box.className = "studio-inserter";
+    box.title = "Щёлкните, чтобы писать здесь";
+    box.addEventListener("click", function (event) {
+      if (event.target === box) writeAt(index);
+    });
     [
       ["p", "+ Текст"],
       ["figure", "+ Фото"],
@@ -590,7 +604,8 @@
       btn.type = "button";
       btn.textContent = item[1];
       btn.addEventListener("click", function () {
-        addBlock(item[0], index);
+        if (item[0] === "p") writeAt(index);
+        else addBlock(item[0], index);
       });
       box.appendChild(btn);
     });
@@ -1658,6 +1673,17 @@
   }
 
   function bindEvents() {
+    // Щелчок по пустому промежутку между блоками
+    el.blocks.addEventListener("click", function (event) {
+      var target = event.target;
+      if (target !== el.blocks && !target.classList.contains("studio-block")) return;
+      var index = Array.prototype.filter.call(el.blocks.children, function (wrap) {
+        var box = wrap.getBoundingClientRect();
+        return event.clientY > box.top + box.height / 2;
+      }).length;
+      if (isMedia(state.blocks[index]) || isMedia(state.blocks[index - 1])) writeAt(index);
+    });
+
     el.title.addEventListener("input", function () {
       autoResize(el.title);
       if (!state.slugManual) {
