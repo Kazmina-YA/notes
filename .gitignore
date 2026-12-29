@@ -2,3 +2,7 @@
 __pycache__/
 *.pyc
 studio/.uploads/
+bot/.owner
+bot/.wrangler/
+bot/node_modules/
+.dev.vars

@@ -1376,7 +1376,11 @@
       state.lastToastCopyUrl = publicUrl;
       el.toastCopyBtn.hidden = false;
       el.toastCopyBtn.textContent = "Скопировать ссылку";
+      el.toastShareLink.href =
+        "https://t.me/share/url?url=" + encodeURIComponent(publicUrl);
+      el.toastShareLink.hidden = false;
     } else {
+      el.toastShareLink.hidden = true;
       state.lastToastCopyUrl = "";
       el.toastCopyBtn.hidden = true;
     }
@@ -1536,6 +1540,13 @@
 
     el.toastClose.addEventListener("click", function () {
       el.toast.hidden = true;
+    });
+    el.toastShareLink.addEventListener("click", function (event) {
+      var tg = window.Telegram && window.Telegram.WebApp;
+      if (tg && tg.initData && tg.openTelegramLink) {
+        event.preventDefault();
+        tg.openTelegramLink(el.toastShareLink.href);
+      }
     });
     el.toastCopyBtn.addEventListener("click", function () {
       if (!state.lastToastCopyUrl) return;
@@ -1707,11 +1718,63 @@
     if (!el.ghRepo.value && detected.repo) el.ghRepo.value = detected.repo;
     if (!el.ghBranch.value) el.ghBranch.value = detected.branch || "main";
 
-    if (errorMsg) {
-      el.ghAuthError.textContent = errorMsg;
-      el.ghAuthError.hidden = false;
+    var bot = window.TL_BOT || {};
+    var hasBot = Boolean(bot.api && bot.username);
+    el.tgLogin.hidden = !hasBot;
+    el.ghTokenDetails.open = !hasBot;
+    if (hasBot) {
+      el.tgLoginLink.href = "https://t.me/" + encodeURIComponent(bot.username) + "?start=login";
+    }
+    var errorBox = hasBot ? el.tgAuthError : el.ghAuthError;
+    errorBox.textContent = errorMsg || "";
+    errorBox.hidden = !errorMsg;
+  }
+
+  function getHashParam(name) {
+    return new URLSearchParams(window.location.hash.slice(1)).get(name) || "";
+  }
+
+  // Редактор открыт внутри Telegram: на весь экран, без случайного закрытия жестом
+  function setupTelegramWebApp() {
+    var script = document.createElement("script");
+    script.src = "https://telegram.org/js/telegram-web-app.js";
+    script.onload = function () {
+      var tg = window.Telegram && window.Telegram.WebApp;
+      if (!tg) return;
+      tg.ready();
+      tg.expand();
+      if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+    };
+    document.head.appendChild(script);
+  }
+
+  function startRemoteMode() {
+    var bot = window.TL_BOT || {};
+    var stored = window.TLGitHubAdapter.getStoredAuth();
+    var initData = getHashParam("tgWebAppData");
+    var code = getHashParam("tglogin");
+    if (initData) setupTelegramWebApp();
+    if (code) {
+      // Код входа не должен оставаться в адресе и истории
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    if (bot.api && (initData || code)) {
+      setStatus("Вход через Telegram…", false);
+      window.TLGitHubAdapter.loginViaBot(code ? { code: code } : { initData: initData })
+        .then(activateGitHubMode)
+        .catch(function (err) {
+          if (stored) {
+            activateGitHubMode(stored);
+          } else {
+            showGitHubAuthPanel(err.message);
+          }
+        });
+      return;
+    }
+    if (stored) {
+      activateGitHubMode(stored);
     } else {
-      el.ghAuthError.hidden = true;
+      showGitHubAuthPanel();
     }
   }
 
@@ -1768,6 +1831,11 @@
       btnLogoutGh: document.getElementById("btn-logout-gh"),
       ghAuthPanel: document.getElementById("github-auth-panel"),
       ghAuthForm: document.getElementById("gh-auth-form"),
+      tgLogin: document.getElementById("tg-login"),
+      tgLoginLink: document.getElementById("tg-login-link"),
+      tgAuthError: document.getElementById("tg-auth-error"),
+      ghTokenDetails: document.getElementById("gh-token-details"),
+      toastShareLink: document.getElementById("toast-share-link"),
       ghOwner: document.getElementById("gh-owner"),
       ghRepo: document.getElementById("gh-repo"),
       ghBranch: document.getElementById("gh-branch"),
@@ -1838,21 +1906,9 @@
           renderPostsDrawer();
           openEditSlugFromQuery();
         })
-        .catch(function () {
-          var stored = window.TLGitHubAdapter.getStoredAuth();
-          if (stored) {
-            activateGitHubMode(stored);
-          } else {
-            showGitHubAuthPanel();
-          }
-        });
+        .catch(startRemoteMode);
     } else {
-      var stored = window.TLGitHubAdapter.getStoredAuth();
-      if (stored) {
-        activateGitHubMode(stored);
-      } else {
-        showGitHubAuthPanel();
-      }
+      startRemoteMode();
     }
   }
 

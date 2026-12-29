@@ -865,3 +865,7 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+.studio-auth-panel a.studio-btn-primary {
+  color: var(--bg);
+}

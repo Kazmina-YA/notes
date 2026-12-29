@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="../assets/style.css" />
     <link rel="stylesheet" href="./editor.css" />
     <script src="../assets/article.js" defer></script>
+    <script src="./config.js" defer></script>
     <script src="./github-adapter.js" defer></script>
     <script src="./editor.js" defer></script>
   </head>
@@ -58,6 +59,15 @@
 
     <section class="studio-auth-panel" id="github-auth-panel" hidden aria-label="Вход автора">
       <h1>Вход автора</h1>
+      <div id="tg-login" hidden>
+        <p>Откройте бота, нажмите «Старт», затем «Войти в браузере».</p>
+        <p>
+          <a class="studio-btn studio-btn-primary" id="tg-login-link" href="#">Войти через Telegram</a>
+        </p>
+        <p class="studio-auth-error" id="tg-auth-error" hidden></p>
+      </div>
+      <details id="gh-token-details" open>
+      <summary>Войти по токену GitHub</summary>
       <p>
         Чтобы редактировать и публиковать статьи прямо с сайта (на Mac и телефоне), один раз
         вставьте личный
@@ -97,6 +107,7 @@
           <a class="studio-btn" href="../">← Вернуться к статьям</a>
         </div>
       </form>
+      </details>
     </section>
 
     <div class="studio-toast" id="publish-toast" hidden role="status" aria-live="polite">
@@ -107,6 +118,9 @@
       <div class="studio-toast-actions">
         <a class="studio-btn" id="toast-local-link" href="#" target="_blank" rel="noopener">
           Открыть статью
+        </a>
+        <a class="studio-btn" id="toast-share-link" href="#" target="_blank" rel="noopener" hidden>
+          Отправить в Telegram
         </a>
         <button class="studio-btn studio-btn-primary" type="button" id="toast-copy-btn" hidden>
           Скопировать ссылку

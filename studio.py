@@ -1022,6 +1022,23 @@ def run_git_publish(slug: str, title: str) -> tuple[bool, str]:
                     f"Ошибка git commit: {commit_res.stderr.strip() or commit_res.stdout.strip()}",
                 )
 
+        pull_res = subprocess.run(
+            ["git", "pull", "--rebase", "--autostash"],
+            cwd=str(ROOT_DIR),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if pull_res.returncode != 0:
+            subprocess.run(
+                ["git", "rebase", "--abort"], cwd=str(ROOT_DIR), capture_output=True, timeout=10
+            )
+            return (
+                False,
+                "Сохранено локально, но на сайте уже есть другие правки этой статьи: "
+                "отправить автоматически не получилось.",
+            )
+
         push_res = subprocess.run(
             ["git", "push"],
             cwd=str(ROOT_DIR),
@@ -1380,6 +1397,13 @@ def main() -> int:
     args = parser.parse_args()
 
     POSTS_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        # Забираем статьи, написанные с телефона
+        subprocess.run(
+            ["git", "pull", "--ff-only"], cwd=str(ROOT_DIR), capture_output=True, timeout=15
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
     server = create_server(args.port)
     actual_port = server.server_address[1]
     url = f"http://127.0.0.1:{actual_port}/studio/"

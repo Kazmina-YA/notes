@@ -258,6 +258,7 @@
           repo: String(parsed.repo).trim(),
           branch: String(parsed.branch || "main").trim() || "main",
           token: String(parsed.token).trim(),
+          viaBot: Boolean(parsed.viaBot),
         };
       }
     } catch (err) {
@@ -272,6 +273,7 @@
       repo: String(auth.repo || "").trim(),
       branch: String(auth.branch || "main").trim() || "main",
       token: String(auth.token || "").trim(),
+      viaBot: Boolean(auth.viaBot),
     };
     window.localStorage.setItem(AUTH_KEY, JSON.stringify(clean));
     return clean;
@@ -737,6 +739,26 @@
     };
   }
 
+  function botApi() {
+    var cfg = (typeof window !== "undefined" && window.TL_BOT) || {};
+    return String(cfg.api || "").replace(/\/+$/, "");
+  }
+
+  // Вход через Telegram: payload = { initData } или { code }
+  function loginViaBot(payload) {
+    return fetch(botApi() + "/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+      .then(function (res) {
+        return res.json().then(function (data) {
+          if (!res.ok) throw new Error(data.message || "Не удалось войти через Telegram.");
+          return saveAuth(Object.assign({}, data, { viaBot: true }));
+        });
+      });
+  }
+
   function apiFetch(auth, path, options) {
     var opts = options || {};
     var headers = Object.assign(
@@ -755,6 +777,7 @@
       "/" +
       encodeURIComponent(auth.repo) +
       path;
+    if (auth.viaBot) url = botApi() + "/gh" + path;
 
     return fetch(url, {
       method: opts.method || "GET",
@@ -776,6 +799,9 @@
         .then(function (data) {
           if (!res.ok) {
             var msg = (data && data.message) || "HTTP " + res.status;
+            if (auth.viaBot && data && data.message && res.status !== 404) {
+              throw new Error(msg);
+            }
             if (res.status === 401) msg = "Неверный или просроченный токен GitHub.";
             if (res.status === 403)
               msg = "Недостаточно прав у токена (нужно Contents: Read and write).";
@@ -805,6 +831,7 @@
         repo: repoData.name || auth.repo,
         branch: branch,
         token: auth.token,
+        viaBot: Boolean(auth.viaBot),
         pagesBaseUrl: getPagesBaseUrl(
           repoData.owner && repoData.owner.login ? repoData.owner.login : auth.owner,
           repoData.name || auth.repo
@@ -1205,6 +1232,7 @@
     saveAuth: saveAuth,
     clearAuth: clearAuth,
     verifyAuth: verifyAuth,
+    loginViaBot: loginViaBot,
     listPosts: listPosts,
     loadPost: loadPost,
     stageFile: stageFile,
