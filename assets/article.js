@@ -379,7 +379,7 @@
   // Прежний адрес ведёт на новый. Из редактора не уводим, если там остался черновик
   function leaveOldAddress() {
     var loc = window.location;
-    if (loc.hostname !== "kazmina-ya.github.io" || !/^\/notes(\/|$)/.test(loc.pathname)) {
+    if (!/\.github\.io$/.test(loc.hostname) || !/^\/notes(\/|$)/.test(loc.pathname)) {
       return false;
     }
     var path = loc.pathname.replace(/^\/notes/, "") || "/";
