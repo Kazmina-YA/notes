@@ -1,3 +1,8 @@
+/* Без этого display: flex у панелей перебивает атрибут hidden */
+[hidden] {
+  display: none !important;
+}
+
 .studio-body {
   padding-top: 58px;
 }

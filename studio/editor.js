@@ -45,7 +45,8 @@
     posts: [],
     slugManual: false,
     editingExistingSlug: null,
-    activeBlockIndex: 0,
+    activeBlockIndex: null,
+    dirty: false,
     blocks: [],
     pendingFileAction: null,
     savedSelectionRange: null,
@@ -155,6 +156,7 @@
   }
 
   function markDirty() {
+    state.dirty = true;
     setStatus("Есть несохранённые правки", false);
     saveDraftToStorage();
   }
@@ -195,6 +197,96 @@
     } catch (err) {
       // Ничего страшного
     }
+  }
+
+  function isRichText(blk) {
+    return blk && (blk.type === "p" || blk.type === "blockquote" || blk.type === "aside");
+  }
+
+  function escapeText(text) {
+    var box = document.createElement("div");
+    box.textContent = text || "";
+    return box.innerHTML;
+  }
+
+  function stripTags(html) {
+    var doc = new DOMParser().parseFromString(html || "", "text/html");
+    return doc.body.textContent || "";
+  }
+
+  // Делит содержимое поля по курсору; выделенное удаляется
+  function splitAtCaret(node) {
+    var sel = window.getSelection();
+    if (!sel.rangeCount || !node.contains(sel.getRangeAt(0).startContainer)) {
+      return { before: node.innerHTML, after: "" };
+    }
+    var range = sel.getRangeAt(0);
+    range.deleteContents();
+    var tail = document.createRange();
+    tail.selectNodeContents(node);
+    tail.setStart(range.startContainer, range.startOffset);
+    var box = document.createElement("div");
+    box.appendChild(tail.extractContents());
+    // Пустые теги, оставшиеся после разреза ссылки или жирного текста
+    [node, box].forEach(function (part) {
+      if (!part.textContent) part.innerHTML = "";
+    });
+    return { before: node.innerHTML, after: box.innerHTML };
+  }
+
+  function isCaretAtStart(node) {
+    var sel = window.getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed) return false;
+    var range = sel.getRangeAt(0);
+    if (!node.contains(range.startContainer)) return false;
+    var head = document.createRange();
+    head.selectNodeContents(node);
+    head.setEnd(range.startContainer, range.startOffset);
+    return head.toString().length === 0 && !head.cloneContents().querySelector("br");
+  }
+
+  // Ставит курсор после offset символов текста блока
+  function focusBlockAt(index, offset) {
+    var wrapper = el.blocks.children[index];
+    var node = wrapper && wrapper.querySelector(".studio-editable");
+    if (!node) return;
+    node.focus();
+    var range = document.createRange();
+    range.selectNodeContents(node);
+    range.collapse(true);
+    var walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    var left = offset;
+    var textNode;
+    while ((textNode = walker.nextNode())) {
+      if (left <= textNode.length) {
+        range.setStart(textNode, left);
+        range.collapse(true);
+        break;
+      }
+      left -= textNode.length;
+    }
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function mergeWithPrevious(index) {
+    var prev = state.blocks[index - 1];
+    var cur = state.blocks[index];
+    var prevIsHeading = prev && (prev.type === "h3" || prev.type === "h4");
+    if (!prevIsHeading && !isRichText(prev)) return false;
+    var curHtml = isRichText(cur) ? cur.html : escapeText(cur.text);
+    var offset = (prevIsHeading ? prev.text || "" : stripTags(prev.html)).length;
+    if (prevIsHeading) {
+      prev.text = (prev.text || "") + stripTags(curHtml);
+    } else {
+      prev.html = (prev.html || "") + curHtml;
+    }
+    state.blocks.splice(index, 1);
+    renderBlocks();
+    focusBlockAt(index - 1, offset);
+    markDirty();
+    return true;
   }
 
   function focusBlock(index) {
@@ -292,16 +384,41 @@
       if (files.length) return; // обработается глобально
       event.preventDefault();
       var text = event.clipboardData ? event.clipboardData.getData("text/plain") : "";
-      insertPlainText(text);
+      var parts = text.split(/\r?\n\s*\n|\r?\n/).filter(function (part) {
+        return part.trim();
+      });
+      if (key !== "html" || parts.length < 2) {
+        insertPlainText(key === "html" ? text : text.replace(/\s+/g, " "));
+        return;
+      }
+      // Несколько абзацев: каждый становится отдельным блоком
+      var halves = splitAtCaret(node);
+      blk.html = halves.before + escapeText(parts[0]);
+      var added = parts.slice(1).map(function (part) {
+        return makeBlock("p", { html: escapeText(part) });
+      });
+      var last = added[added.length - 1];
+      var caret = stripTags(last.html).length;
+      last.html += halves.after;
+      state.blocks.splice.apply(state.blocks, [index + 1, 0].concat(added));
+      renderBlocks();
+      focusBlockAt(index + added.length, caret);
+      markDirty();
     });
 
     node.addEventListener("keydown", function (event) {
+      if (event.isComposing) return;
       if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
-        var next = makeBlock("p");
-        state.blocks.splice(index + 1, 0, next);
+        var halves = splitAtCaret(node);
+        if (key === "html") {
+          blk.html = halves.before;
+        } else {
+          blk.text = stripTags(halves.before);
+        }
+        state.blocks.splice(index + 1, 0, makeBlock("p", { html: halves.after }));
         renderBlocks();
-        focusBlock(index + 1);
+        focusBlockAt(index + 1, 0);
         markDirty();
         return;
       }
@@ -311,6 +428,10 @@
         renderBlocks();
         focusBlock(Math.max(0, index - 1));
         markDirty();
+        return;
+      }
+      if (event.key === "Backspace" && index > 0 && isCaretAtStart(node)) {
+        if (mergeWithPrevious(index)) event.preventDefault();
         return;
       }
       if ((event.metaKey || event.ctrlKey) && key === "html") {
@@ -710,6 +831,8 @@
   function getClipboardImages(event) {
     var cd = event.clipboardData;
     if (!cd) return [];
+    // Word и браузеры кладут рядом с текстом его картинку: важнее текст
+    if ((cd.getData("text/plain") || "").trim()) return [];
     var files = [];
     if (cd.items) {
       for (var i = 0; i < cd.items.length; i++) {
@@ -819,11 +942,20 @@
     markDirty();
   }
 
+  // Новые блоки встают после того, где стоял курсор
+  function getInsertIndex() {
+    var active = state.activeBlockIndex;
+    return typeof active === "number" && active < state.blocks.length
+      ? active + 1
+      : state.blocks.length;
+  }
+
   function addBlock(type) {
+    var insertAt = getInsertIndex();
     if (type === "figure") {
       openFilePicker(function (urls) {
         if (!urls.length) return;
-        insertImagesAsBlock([urls[0]], state.blocks.length - 1);
+        insertImagesAsBlock([urls[0]], insertAt - 1);
       }, false);
       return;
     }
@@ -834,16 +966,17 @@
         var imgs = urls.map(function (u) {
           return { src: u, alt: "" };
         });
-        state.blocks.push(makeBlock("gallery", { cols: cols, images: imgs }));
+        state.blocks.splice(insertAt, 0, makeBlock("gallery", { cols: cols, images: imgs }));
         renderBlocks();
         markDirty();
       }, true);
       return;
     }
     var blk = makeBlock(type);
-    state.blocks.push(blk);
+    state.blocks.splice(insertAt, 0, blk);
     renderBlocks();
-    focusBlock(state.blocks.length - 1);
+    state.activeBlockIndex = insertAt;
+    focusBlock(insertAt);
     markDirty();
   }
 
@@ -887,7 +1020,7 @@
     if (openLinkMode) {
       el.fmtButtons.hidden = true;
       el.fmtLinkForm.hidden = false;
-      el.fmtLinkInput.value = "";
+      el.fmtLinkInput.value = getSelectedLinkUrl();
       el.fmtLinkInput.focus();
     } else {
       el.fmtButtons.hidden = false;
@@ -922,11 +1055,31 @@
     return true;
   }
 
+  function getSelectedLink() {
+    var range = state.savedSelectionRange;
+    if (!range) return null;
+    var node = range.commonAncestorContainer;
+    var elem = node.nodeType === 1 ? node : node.parentElement;
+    var link = elem && elem.closest(".studio-editable a");
+    if (link) return link;
+    var links = elem ? elem.querySelectorAll("a") : [];
+    return (
+      Array.prototype.find.call(links, function (a) {
+        return range.intersectsNode(a);
+      }) || null
+    );
+  }
+
+  function getSelectedLinkUrl() {
+    var link = getSelectedLink();
+    return link ? link.getAttribute("href") || "" : "";
+  }
+
   function applyFormat(fmt) {
     if (fmt === "link") {
       el.fmtButtons.hidden = true;
       el.fmtLinkForm.hidden = false;
-      el.fmtLinkInput.value = "https://";
+      el.fmtLinkInput.value = getSelectedLinkUrl() || "https://";
       el.fmtLinkInput.focus();
       el.fmtLinkInput.setSelectionRange(el.fmtLinkInput.value.length, el.fmtLinkInput.value.length);
       return;
@@ -958,6 +1111,24 @@
 
   function applyLinkFormat() {
     var url = (el.fmtLinkInput.value || "").trim();
+    var existing = getSelectedLink();
+    if (existing) {
+      // Пустой адрес убирает ссылку, новый заменяет прежний
+      if (url && !/^https?:\/\/\S|^mailto:/i.test(url)) {
+        el.fmtLinkInput.focus();
+        return;
+      }
+      var parent = existing.parentElement;
+      if (url) {
+        existing.setAttribute("href", url);
+      } else {
+        while (existing.firstChild) parent.insertBefore(existing.firstChild, existing);
+        parent.removeChild(existing);
+      }
+      syncBlockFromDom(parent);
+      hideFmtToolbar();
+      return;
+    }
     if (!url || !/^https?:\/\/|^mailto:/i.test(url)) {
       el.fmtLinkInput.focus();
       return;
@@ -1038,6 +1209,7 @@
       openBtn.className = "studio-btn";
       openBtn.textContent = "Открыть";
       openBtn.addEventListener("click", function () {
+        if (!confirmDiscard()) return;
         loadPost(post.slug);
         setDrawerOpen(false);
       });
@@ -1071,6 +1243,21 @@
     });
   }
 
+  // Куда ведёт «Выйти»: в открытую статью или к списку
+  function updateExitLink() {
+    var slug = state.editingExistingSlug;
+    el.btnExit.href = slug ? "../posts/" + encodeURIComponent(slug) + "/" : "../";
+    el.btnExit.textContent = slug ? "← К статье" : "← Все статьи";
+  }
+
+  function confirmDiscard() {
+    return (
+      !state.dirty ||
+      !state.editingExistingSlug ||
+      window.confirm("Есть несохранённые правки. Уйти без сохранения?")
+    );
+  }
+
   function newPost(skipConfirm) {
     if (!skipConfirm && state.blocks.length > 0 && el.title.value.trim()) {
       if (!window.confirm("Начать новую статью? Несохранённый черновик будет очищен.")) {
@@ -1078,7 +1265,10 @@
       }
     }
     state.editingExistingSlug = null;
+    state.activeBlockIndex = null;
+    state.dirty = false;
     state.slugManual = false;
+    updateExitLink();
     el.title.value = "";
     el.author.value = "Яна";
     el.date.value = todayIso();
@@ -1095,6 +1285,9 @@
 
   function applyLoadedPost(post) {
     state.editingExistingSlug = post.slug;
+    state.activeBlockIndex = null;
+    state.dirty = false;
+    updateExitLink();
     state.slugManual = true;
     el.title.value = post.title || "";
     el.author.value = post.author || "Яна";
@@ -1243,6 +1436,8 @@
           throw new Error(data.error || "Ошибка сохранения");
         }
         state.editingExistingSlug = data.slug;
+        state.dirty = false;
+        updateExitLink();
         state.slugManual = true;
         state.posts = data.posts || state.posts;
         renderPostsDrawer();
@@ -1304,6 +1499,20 @@
     el.btnToggleDesc.addEventListener("click", function () {
       el.descWrap.hidden = !el.descWrap.hidden;
       if (!el.descWrap.hidden) el.description.focus();
+    });
+
+    el.btnExit.addEventListener("click", function (event) {
+      if (!confirmDiscard()) {
+        event.preventDefault();
+        return;
+      }
+      state.dirty = false;
+    });
+    window.addEventListener("beforeunload", function (event) {
+      if (state.dirty && state.editingExistingSlug) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
     });
 
     el.btnPosts.addEventListener("click", function () {
@@ -1544,6 +1753,7 @@
 
   function init() {
     el = {
+      btnExit: document.getElementById("btn-exit"),
       btnPosts: document.getElementById("btn-posts"),
       btnNew: document.getElementById("btn-new"),
       btnSave: document.getElementById("btn-save"),

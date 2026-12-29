@@ -1077,6 +1077,9 @@ class StudioHandler(http.server.SimpleHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path.startswith("/studio/") and not parsed.path.startswith("/studio/.uploads/"):
             self.send_header("Cache-Control", "no-store")
+        elif not parsed.path.startswith("/api/"):
+            # Иначе после сохранения браузер показывает старую версию статьи
+            self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
     def do_GET(self) -> None:
