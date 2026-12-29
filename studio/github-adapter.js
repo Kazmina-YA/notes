@@ -448,6 +448,17 @@
             capHtml +
             "\n        </figure>"
         );
+      } else if (blk.type === "video") {
+        var vCap = blk.caption
+          ? "\n          <figcaption>" + escapeHtml(blk.caption) + "</figcaption>"
+          : "";
+        bodyParts.push(
+          '        <figure>\n          <video src="' +
+            escapeAttr(blk.src) +
+            '" autoplay loop muted playsinline controls preload="metadata"></video>' +
+            vCap +
+            "\n        </figure>"
+        );
       } else if (blk.type === "gallery" && Array.isArray(blk.images)) {
         var gCls = blk.cols === 3 ? "gallery cols-3" : "gallery";
         var imgsHtml = blk.images
@@ -602,7 +613,7 @@
   function prefixImagesForEditor(blocks, slug) {
     return (blocks || []).map(function (blk) {
       var copy = Object.assign({}, blk);
-      if (copy.type === "figure" && String(copy.src || "").indexOf("images/") === 0) {
+      if ((copy.type === "figure" || copy.type === "video") && String(copy.src || "").indexOf("images/") === 0) {
         copy.src = "../posts/" + slug + "/" + copy.src;
       } else if (copy.type === "gallery" && Array.isArray(copy.images)) {
         copy.images = copy.images.map(function (im) {
@@ -964,6 +975,14 @@
           src: figSrc,
           alt: String(rawBlk.alt || "").replace(/\s+/g, " ").trim(),
           wide: Boolean(rawBlk.wide),
+          caption: String(rawBlk.caption || "").replace(/\s+/g, " ").trim(),
+        });
+      } else if (t === "video") {
+        var vidSrc = prepareImageSrc(rawBlk.src);
+        if (!vidSrc) continue;
+        cleanBlocks.push({
+          type: "video",
+          src: vidSrc,
           caption: String(rawBlk.caption || "").replace(/\s+/g, " ").trim(),
         });
       } else if (t === "gallery" && Array.isArray(rawBlk.images)) {

@@ -550,7 +550,7 @@ def prefix_post_images_for_editor(blocks: list[dict], slug: str) -> list[dict]:
     for blk in blocks:
         b = dict(blk)
         btype = b.get("type")
-        if btype == "figure":
+        if btype in {"figure", "video"}:
             src = str(b.get("src", ""))
             if src.startswith("images/"):
                 b["src"] = f"../posts/{slug}/{src}"
@@ -889,6 +889,19 @@ def render_article_html(
             body_parts.append(
                 f"        <figure{cls}>\n"
                 f'          <img src="{src_esc}" alt="{alt_esc}" />{cap_html}\n'
+                f"        </figure>"
+            )
+        elif btype == "video":
+            src_esc = html.escape(blk["src"], quote=True)
+            caption = blk.get("caption", "")
+            cap_html = (
+                f"\n          <figcaption>{html.escape(caption, quote=False)}</figcaption>"
+                if caption
+                else ""
+            )
+            body_parts.append(
+                f"        <figure>\n"
+                f'          <video src="{src_esc}" autoplay loop muted playsinline controls preload="metadata"></video>{cap_html}\n'
                 f"        </figure>"
             )
         elif btype == "gallery":
@@ -1241,6 +1254,18 @@ class StudioHandler(http.server.SimpleHTTPRequestHandler):
                         "src": src,
                         "alt": alt,
                         "wide": bool(raw_blk.get("wide", False)),
+                        "caption": caption,
+                    }
+                )
+            elif btype == "video":
+                src = materialize_image(str(raw_blk.get("src", "")), slug, images_dir)
+                if not src:
+                    continue
+                caption = re.sub(r"\s+", " ", str(raw_blk.get("caption", ""))).strip()
+                clean_blocks.append(
+                    {
+                        "type": "video",
+                        "src": src,
                         "caption": caption,
                     }
                 )

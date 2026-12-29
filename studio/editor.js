@@ -436,11 +436,47 @@
       wrap.appendChild(document.createElement("hr"));
     } else if (blk.type === "figure") {
       wrap.appendChild(renderFigureEditor(blk, index));
+    } else if (blk.type === "video") {
+      wrap.appendChild(renderVideoEditor(blk));
     } else if (blk.type === "gallery") {
       wrap.appendChild(renderGalleryEditor(blk, index));
     }
 
     return wrap;
+  }
+
+  function renderVideoEditor(blk) {
+    var box = document.createElement("div");
+    box.className = "studio-figure-box";
+
+    var fig = document.createElement("figure");
+    var video = document.createElement("video");
+    video.src = blk.src || "";
+    video.autoplay = true;
+    video.loop = true;
+    video.muted = true;
+    video.playsInline = true;
+    video.controls = true;
+    video.style.maxHeight = "460px";
+    video.style.maxWidth = "100%";
+    video.style.display = "block";
+    video.style.margin = "0 auto";
+    video.style.borderRadius = "4px";
+    fig.appendChild(video);
+    box.appendChild(fig);
+
+    var cap = document.createElement("input");
+    cap.type = "text";
+    cap.className = "studio-caption-input";
+    cap.placeholder = "Подпись под видео (необязательно)";
+    cap.value = blk.caption || "";
+    cap.addEventListener("input", function () {
+      blk.caption = cap.value;
+      markDirty();
+    });
+    box.appendChild(cap);
+
+    return box;
   }
 
   function renderFigureEditor(blk, index) {
