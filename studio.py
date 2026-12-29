@@ -553,14 +553,14 @@ def prefix_post_images_for_editor(blocks: list[dict], slug: str) -> list[dict]:
         if btype == "figure":
             src = str(b.get("src", ""))
             if src.startswith("images/"):
-                b["src"] = f"/posts/{slug}/{src}"
+                b["src"] = f"../posts/{slug}/{src}"
         elif btype == "gallery":
             imgs = []
             for img in b.get("images", []):
                 item = dict(img)
                 src = str(item.get("src", ""))
                 if src.startswith("images/"):
-                    item["src"] = f"/posts/{slug}/{src}"
+                    item["src"] = f"../posts/{slug}/{src}"
                 imgs.append(item)
             b["images"] = imgs
         out.append(b)
@@ -783,8 +783,8 @@ def materialize_image(src: str, slug: str, images_dir: Path) -> str:
             return f"images/{dest.name}"
         return ""
 
-    # Из папки /posts/<slug>/images/ или /posts/<other-slug>/images/
-    m = re.match(r"^/posts/([a-z0-9-]+)/images/([^/]+)$", path_part)
+    # Из папки ../posts/<slug>/images/ или /posts/<slug>/images/ (и других статей)
+    m = re.match(r"^(?:\.\.)?/posts/([a-z0-9-]+)/images/([^/]+)$", path_part)
     if m:
         src_slug, fname = m.group(1), m.group(2)
         if src_slug == slug:
@@ -1298,7 +1298,7 @@ class StudioHandler(http.server.SimpleHTTPRequestHandler):
             {
                 "ok": True,
                 "slug": slug,
-                "localUrl": f"/posts/{slug}/",
+                "localUrl": f"../posts/{slug}/",
                 "publicUrl": public_url,
                 "pushed": pushed,
                 "pushMessage": push_message,

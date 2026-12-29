@@ -37,7 +37,9 @@
   };
 
   var state = {
+    mode: "offline",
     online: false,
+    ghAuth: null,
     hasRemote: false,
     pagesBaseUrl: "",
     posts: [],
@@ -702,8 +704,24 @@
 
   function uploadFiles(files) {
     if (!state.online) {
-      setStatus("Сервер редактора не запущен", true);
+      setStatus("Сначала войдите в редактор", true);
       return Promise.resolve([]);
+    }
+    if (state.mode === "github") {
+      setStatus("Подготовка фото…", false);
+      return Promise.all(
+        files.map(function (file) {
+          return window.TLGitHubAdapter.stageFile(file);
+        })
+      )
+        .then(function (urls) {
+          setStatus("Фото добавлено (улетит при публикации)", false);
+          return urls;
+        })
+        .catch(function (err) {
+          setStatus(err.message || "Ошибка чтения фото", true);
+          return [];
+        });
     }
     setStatus("Загрузка фото…", false);
     var urls = [];
@@ -939,13 +957,20 @@
   }
 
   function renderPostsDrawer() {
-    if (state.hasRemote) {
+    if (state.mode === "github" && state.ghAuth) {
+      el.repoNote.textContent = state.pagesBaseUrl
+        ? "Режим GitHub Pages: " + state.pagesBaseUrl
+        : "GitHub: " + state.ghAuth.owner + "/" + state.ghAuth.repo;
+      el.drawerFooter.hidden = false;
+    } else if (state.hasRemote) {
       el.repoNote.textContent = state.pagesBaseUrl
         ? "GitHub Pages подключён: " + state.pagesBaseUrl
         : "GitHub-репозиторий подключён.";
+      el.drawerFooter.hidden = true;
     } else {
       el.repoNote.textContent =
         "GitHub Pages пока не подключён — кнопка «Опубликовать» сохраняет статьи локально.";
+      el.drawerFooter.hidden = true;
     }
 
     el.postsList.innerHTML = "";
@@ -983,7 +1008,7 @@
 
       var viewLink = document.createElement("a");
       viewLink.className = "studio-btn";
-      viewLink.href = "/posts/" + encodeURIComponent(post.slug) + "/";
+      viewLink.href = "../posts/" + encodeURIComponent(post.slug) + "/";
       viewLink.target = "_blank";
       viewLink.rel = "noopener";
       viewLink.textContent = "Просмотр";
@@ -1032,8 +1057,32 @@
     el.title.focus();
   }
 
+  function applyLoadedPost(post) {
+    state.editingExistingSlug = post.slug;
+    state.slugManual = true;
+    el.title.value = post.title || "";
+    el.author.value = post.author || "Яна";
+    el.date.value = post.dateIso || todayIso();
+    el.slug.value = post.slug;
+    el.description.value = post.description || "";
+    el.descWrap.hidden = !post.description;
+    state.blocks =
+      Array.isArray(post.blocks) && post.blocks.length ? post.blocks : [makeBlock("p")];
+    autoResize(el.title);
+    renderBlocks();
+    setStatus("Открыта: posts/" + post.slug, false);
+  }
+
   function loadPost(slug) {
     setStatus("Загрузка…", false);
+    if (state.mode === "github" && state.ghAuth) {
+      window.TLGitHubAdapter.loadPost(state.ghAuth, slug)
+        .then(applyLoadedPost)
+        .catch(function (err) {
+          setStatus(err.message || "Ошибка загрузки", true);
+        });
+      return;
+    }
     fetch("/api/post?slug=" + encodeURIComponent(slug))
       .then(function (res) {
         return res.json();
@@ -1042,20 +1091,7 @@
         if (!data.ok || !data.post) {
           throw new Error(data.error || "Не удалось загрузить статью");
         }
-        var post = data.post;
-        state.editingExistingSlug = post.slug;
-        state.slugManual = true;
-        el.title.value = post.title || "";
-        el.author.value = post.author || "Яна";
-        el.date.value = post.dateIso || todayIso();
-        el.slug.value = post.slug;
-        el.description.value = post.description || "";
-        el.descWrap.hidden = !post.description;
-        state.blocks =
-          Array.isArray(post.blocks) && post.blocks.length ? post.blocks : [makeBlock("p")];
-        autoResize(el.title);
-        renderBlocks();
-        setStatus("Открыта: posts/" + post.slug, false);
+        applyLoadedPost(data.post);
       })
       .catch(function (err) {
         setStatus(err.message || "Ошибка загрузки", true);
@@ -1063,6 +1099,22 @@
   }
 
   function deletePost(slug) {
+    if (state.mode === "github" && state.ghAuth) {
+      setStatus("Удаление…", false);
+      window.TLGitHubAdapter.deletePost(state.ghAuth, slug)
+        .then(function (data) {
+          state.posts = data.posts || [];
+          renderPostsDrawer();
+          if (state.editingExistingSlug === slug) {
+            newPost(true);
+          }
+          setStatus("Статья удалена из GitHub", false);
+        })
+        .catch(function (err) {
+          setStatus(err.message || "Ошибка удаления", true);
+        });
+      return;
+    }
     fetch("/api/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1104,7 +1156,7 @@
 
   function saveOrPublish(wantPush) {
     if (!state.online) {
-      setStatus("Сервер редактора не запущен", true);
+      setStatus("Сначала войдите в редактор", true);
       return;
     }
     var title = (el.title.value || "").trim();
@@ -1124,26 +1176,32 @@
       return;
     }
 
+    var payload = {
+      slug: slug,
+      title: title,
+      author: (el.author.value || "").trim() || "Яна",
+      dateIso: el.date.value || todayIso(),
+      description: (el.description.value || "").trim(),
+      blocks: state.blocks,
+      push: Boolean(wantPush),
+    };
+
     el.btnSave.disabled = true;
     el.btnPublish.disabled = true;
-    setStatus(wantPush ? "Публикация…" : "Сохранение…", false);
+    setStatus(state.mode === "github" || wantPush ? "Публикация…" : "Сохранение…", false);
 
-    fetch("/api/publish", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        slug: slug,
-        title: title,
-        author: (el.author.value || "").trim() || "Яна",
-        dateIso: el.date.value || todayIso(),
-        description: (el.description.value || "").trim(),
-        blocks: state.blocks,
-        push: Boolean(wantPush),
-      }),
-    })
-      .then(function (res) {
-        return res.json();
-      })
+    var reqPromise =
+      state.mode === "github" && state.ghAuth
+        ? window.TLGitHubAdapter.publishPost(state.ghAuth, payload)
+        : fetch("/api/publish", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          }).then(function (res) {
+            return res.json();
+          });
+
+    reqPromise
       .then(function (data) {
         if (!data.ok) {
           throw new Error(data.error || "Ошибка сохранения");
@@ -1335,9 +1393,117 @@
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        saveOrPublish(false);
+        if (state.mode === "local") {
+          saveOrPublish(false);
+        } else if (state.online) {
+          saveDraftToStorage();
+          setStatus("Черновик сохранён в браузере", false);
+        }
       }
     });
+
+    el.ghAuthForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var candidate = {
+        owner: (el.ghOwner.value || "").trim(),
+        repo: (el.ghRepo.value || "").trim(),
+        branch: (el.ghBranch.value || "").trim() || "main",
+        token: (el.ghToken.value || "").trim(),
+      };
+      el.ghAuthError.hidden = true;
+      el.ghAuthSubmit.disabled = true;
+      el.ghAuthSubmit.textContent = "Проверка…";
+      window.TLGitHubAdapter.verifyAuth(candidate)
+        .then(function (verified) {
+          window.TLGitHubAdapter.saveAuth(verified);
+          el.ghToken.value = "";
+          activateGitHubMode(verified);
+        })
+        .catch(function (err) {
+          el.ghAuthError.textContent = err.message || "Не удалось войти в GitHub.";
+          el.ghAuthError.hidden = false;
+        })
+        .finally(function () {
+          el.ghAuthSubmit.disabled = false;
+          el.ghAuthSubmit.textContent = "Войти";
+        });
+    });
+
+    el.btnLogoutGh.addEventListener("click", function () {
+      if (!window.confirm("Выйти из GitHub и удалить токен из этого браузера?")) {
+        return;
+      }
+      window.TLGitHubAdapter.clearAuth();
+      state.ghAuth = null;
+      state.online = false;
+      state.hasRemote = false;
+      setDrawerOpen(false);
+      showGitHubAuthPanel();
+    });
+  }
+
+  function showGitHubAuthPanel(errorMsg) {
+    state.mode = "github";
+    state.online = false;
+    el.editorRoot.hidden = true;
+    el.ghAuthPanel.hidden = false;
+    el.btnSave.hidden = true;
+    el.btnPublish.disabled = true;
+    el.btnPosts.disabled = true;
+    el.btnNew.disabled = true;
+    el.drawerFooter.hidden = true;
+    setStatus("Нужен вход", false);
+
+    var detected = window.TLGitHubAdapter.detectRepoFromLocation(
+      window.location.hostname,
+      window.location.pathname
+    );
+    if (!el.ghOwner.value && detected.owner) el.ghOwner.value = detected.owner;
+    if (!el.ghRepo.value && detected.repo) el.ghRepo.value = detected.repo;
+    if (!el.ghBranch.value) el.ghBranch.value = detected.branch || "main";
+
+    if (errorMsg) {
+      el.ghAuthError.textContent = errorMsg;
+      el.ghAuthError.hidden = false;
+    } else {
+      el.ghAuthError.hidden = true;
+    }
+  }
+
+  function openEditSlugFromQuery() {
+    var editSlug = new URLSearchParams(window.location.search).get("edit");
+    if (editSlug && /^[a-z0-9-]+$/.test(editSlug)) {
+      loadPost(editSlug);
+    }
+  }
+
+  function activateGitHubMode(auth) {
+    state.mode = "github";
+    state.ghAuth = auth;
+    state.online = true;
+    state.hasRemote = true;
+    state.pagesBaseUrl = window.TLGitHubAdapter.getPagesBaseUrl(auth.owner, auth.repo);
+
+    el.ghAuthPanel.hidden = true;
+    el.editorRoot.hidden = false;
+    el.btnSave.hidden = true;
+    el.btnPublish.disabled = false;
+    el.btnPosts.disabled = false;
+    el.btnNew.disabled = false;
+    el.drawerFooter.hidden = false;
+    setStatus("Загрузка статей…", false);
+
+    window.TLGitHubAdapter.listPosts(auth)
+      .then(function (posts) {
+        state.posts = posts || [];
+        renderPostsDrawer();
+        setStatus("Готово (GitHub)", false);
+        openEditSlugFromQuery();
+      })
+      .catch(function (err) {
+        window.TLGitHubAdapter.clearAuth();
+        showGitHubAuthPanel(err.message || "Токен не подошёл, войдите заново.");
+      });
   }
 
   function init() {
@@ -1352,7 +1518,17 @@
       btnCloseDrawer: document.getElementById("btn-close-drawer"),
       repoNote: document.getElementById("repo-status-note"),
       postsList: document.getElementById("posts-list"),
-      offlineBanner: document.getElementById("offline-banner"),
+      drawerFooter: document.getElementById("drawer-footer"),
+      btnLogoutGh: document.getElementById("btn-logout-gh"),
+      ghAuthPanel: document.getElementById("github-auth-panel"),
+      ghAuthForm: document.getElementById("gh-auth-form"),
+      ghOwner: document.getElementById("gh-owner"),
+      ghRepo: document.getElementById("gh-repo"),
+      ghBranch: document.getElementById("gh-branch"),
+      ghToken: document.getElementById("gh-token"),
+      ghAuthError: document.getElementById("gh-auth-error"),
+      ghAuthSubmit: document.getElementById("gh-auth-submit"),
+      editorRoot: document.getElementById("editor-root"),
       toast: document.getElementById("publish-toast"),
       toastTitle: document.getElementById("toast-title"),
       toastMessage: document.getElementById("toast-message"),
@@ -1398,25 +1574,40 @@
     renderBlocks();
     bindEvents();
 
-    fetch("/api/status")
-      .then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      })
-      .then(function (data) {
-        state.online = true;
-        state.hasRemote = Boolean(data.hasRemote);
-        state.pagesBaseUrl = data.pagesBaseUrl || "";
-        state.posts = data.posts || [];
-        renderPostsDrawer();
-      })
-      .catch(function () {
-        state.online = false;
-        el.offlineBanner.hidden = false;
-        setStatus("Офлайн", true);
-        el.btnSave.disabled = true;
-        el.btnPublish.disabled = true;
-      });
+    var locHost = window.location.hostname;
+    var isLocalHost = locHost === "127.0.0.1" || locHost === "localhost";
+
+    if (isLocalHost) {
+      fetch("/api/status")
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          state.mode = "local";
+          state.online = true;
+          state.hasRemote = Boolean(data.hasRemote);
+          state.pagesBaseUrl = data.pagesBaseUrl || "";
+          state.posts = data.posts || [];
+          renderPostsDrawer();
+          openEditSlugFromQuery();
+        })
+        .catch(function () {
+          var stored = window.TLGitHubAdapter.getStoredAuth();
+          if (stored) {
+            activateGitHubMode(stored);
+          } else {
+            showGitHubAuthPanel();
+          }
+        });
+    } else {
+      var stored = window.TLGitHubAdapter.getStoredAuth();
+      if (stored) {
+        activateGitHubMode(stored);
+      } else {
+        showGitHubAuthPanel();
+      }
+    }
   }
 
   if (document.readyState === "loading") {

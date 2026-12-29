@@ -180,8 +180,78 @@
     });
   }
 
+  function hasStoredGitHubAuth() {
+    try {
+      var raw = window.localStorage.getItem("tl-gh-auth");
+      if (!raw) return false;
+      var parsed = JSON.parse(raw);
+      return Boolean(parsed && parsed.token && parsed.owner && parsed.repo);
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function initEditButton() {
+    var topbar = document.querySelector(".tl-topbar");
+    if (!topbar) {
+      return;
+    }
+
+    var loc = window.location;
+    var isLocalServer =
+      loc.hostname === "127.0.0.1" || loc.hostname === "localhost";
+    var isAuthor = isLocalServer || hasStoredGitHubAuth();
+    if (!isAuthor) {
+      return;
+    }
+
+    var isArticle = Boolean(document.querySelector("article.tl-article"));
+    var isIndex = Boolean(document.querySelector(".post-list")) && !isArticle;
+    var label = "";
+    var href = "";
+
+    if (isArticle) {
+      var match = loc.pathname.match(/\/posts\/([a-z0-9-]+)(?:\/|$)/i);
+      if (!match) {
+        return;
+      }
+      label = "Редактировать";
+      href = "../../studio/?edit=" + encodeURIComponent(match[1]);
+    } else if (isIndex) {
+      label = "+ Новая статья";
+      href = "studio/";
+    } else {
+      return;
+    }
+
+    var link = document.createElement("a");
+    link.className = "tl-edit-link";
+    link.textContent = label;
+    link.href = href;
+
+    var toggleBtn = topbar.querySelector("[data-theme-toggle]");
+    var actions = topbar.querySelector(".tl-topbar-actions");
+    if (!actions) {
+      actions = document.createElement("div");
+      actions.className = "tl-topbar-actions";
+      if (toggleBtn) {
+        topbar.insertBefore(actions, toggleBtn);
+        actions.appendChild(link);
+        actions.appendChild(toggleBtn);
+      } else {
+        actions.appendChild(link);
+        topbar.appendChild(actions);
+      }
+    } else if (toggleBtn && toggleBtn.parentNode === actions) {
+      actions.insertBefore(link, toggleBtn);
+    } else {
+      actions.appendChild(link);
+    }
+  }
+
   function init() {
     initTheme();
+    initEditButton();
     initLightbox();
   }
 

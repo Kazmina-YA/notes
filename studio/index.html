@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="../assets/style.css" />
     <link rel="stylesheet" href="./editor.css" />
     <script src="../assets/article.js" defer></script>
+    <script src="./github-adapter.js" defer></script>
     <script src="./editor.js" defer></script>
   </head>
   <body class="studio-body">
@@ -45,18 +46,57 @@
         </div>
         <div class="studio-drawer-note" id="repo-status-note"></div>
         <ul class="studio-posts-list" id="posts-list"></ul>
+        <div class="studio-drawer-footer" id="drawer-footer" hidden>
+          <button class="studio-btn studio-btn-danger" type="button" id="btn-logout-gh">
+            Выйти из GitHub
+          </button>
+        </div>
       </div>
     </aside>
     <div class="studio-backdrop" id="drawer-backdrop" hidden></div>
 
-    <div class="studio-offline" id="offline-banner" hidden>
+    <section class="studio-auth-panel" id="github-auth-panel" hidden aria-label="Вход автора">
+      <h1>Вход автора</h1>
       <p>
-        Локальный сервер редактора сейчас не запущен. Откройте файл
-        <code>Открыть редактор.command</code> в папке сайта или запустите
-        <code>python3 studio.py</code>.
+        Чтобы редактировать и публиковать статьи прямо с сайта (на Mac и телефоне), один раз
+        вставьте личный
+        <a
+          href="https://github.com/settings/personal-access-tokens/new"
+          target="_blank"
+          rel="noopener"
+          >Fine-grained токен GitHub</a
+        >. Выберите только этот репозиторий и право
+        <strong>Contents: Read and write</strong>. Токен сохранится только в вашем браузере —
+        остальные читатели кнопку «Редактировать» не видят.
       </p>
-      <a href="../">← Вернуться к статьям</a>
-    </div>
+      <form class="studio-auth-form" id="gh-auth-form">
+        <div class="studio-auth-row">
+          <label>
+            <span>Владелец (GitHub)</span>
+            <input id="gh-owner" type="text" placeholder="Kazmina-YA" required />
+          </label>
+          <label>
+            <span>Репозиторий</span>
+            <input id="gh-repo" type="text" placeholder="notes" required />
+          </label>
+          <label class="studio-auth-branch">
+            <span>Ветка</span>
+            <input id="gh-branch" type="text" value="main" required />
+          </label>
+        </div>
+        <label>
+          <span>Личный токен (github_pat_...)</span>
+          <input id="gh-token" type="password" placeholder="Вставьте токен" required />
+        </label>
+        <p class="studio-auth-error" id="gh-auth-error" hidden></p>
+        <div class="studio-auth-actions">
+          <button class="studio-btn studio-btn-primary" type="submit" id="gh-auth-submit">
+            Войти
+          </button>
+          <a class="studio-btn" href="../">← Вернуться к статьям</a>
+        </div>
+      </form>
+    </section>
 
     <div class="studio-toast" id="publish-toast" hidden role="status" aria-live="polite">
       <div class="studio-toast-text">

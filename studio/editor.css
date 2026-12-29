@@ -210,25 +210,101 @@
   border-color: #d97770;
 }
 
-/* Предупреждение без локального сервера */
-.studio-offline {
-  max-width: 732px;
-  margin: 24px auto 0;
-  padding: 16px 20px;
-  background-color: var(--surface);
+.studio-drawer-footer {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+
+/* Вход автора через GitHub-токен */
+.studio-auth-panel {
+  max-width: 560px;
+  margin: 56px auto 0;
+  padding: 28px 28px 24px;
+  background-color: var(--bg);
   border: 1px solid var(--rule);
-  border-radius: 8px;
+  border-radius: 10px;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.studio-auth-panel h1 {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0 0 12px;
+  color: var(--ink-strong);
+}
+
+.studio-auth-panel p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 0 0 20px;
+}
+
+.studio-auth-panel a {
+  color: var(--ink-strong);
+}
+
+.studio-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.studio-auth-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 90px;
+  gap: 10px;
+}
+
+.studio-auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.studio-auth-form input {
+  width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background-color: var(--surface);
+  color: var(--ink);
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 14px;
-  line-height: 1.5;
+  padding: 9px 11px;
 }
 
-.studio-offline p {
-  margin: 0 0 8px;
+.studio-auth-form input:focus {
+  outline: none;
+  border-color: var(--muted);
+  background-color: var(--bg);
 }
 
-.studio-offline a {
-  color: var(--ink-strong);
+.studio-auth-error {
+  margin: 0 !important;
+  color: #b42318 !important;
+  font-size: 13px;
+}
+
+.studio-auth-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+@media (max-width: 600px) {
+  .studio-auth-panel {
+    margin: 24px 16px 0;
+    padding: 20px 18px;
+  }
+
+  .studio-auth-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Баннер результата публикации */

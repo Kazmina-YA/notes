@@ -98,7 +98,14 @@ body.lightbox-open {
   color: var(--ink-strong);
 }
 
-.tl-theme-toggle {
+.tl-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tl-theme-toggle,
+.tl-edit-link {
   appearance: none;
   border: 1px solid var(--rule);
   background: transparent;
@@ -109,10 +116,14 @@ body.lightbox-open {
   padding: 7px 11px;
   border-radius: 6px;
   cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
   transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.tl-theme-toggle:hover {
+.tl-theme-toggle:hover,
+.tl-edit-link:hover {
   color: var(--ink-strong);
   border-color: var(--muted);
   background-color: var(--surface);
