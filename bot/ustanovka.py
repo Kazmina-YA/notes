@@ -106,9 +106,7 @@ def main():
             stop("Не удалось войти в Cloudflare.")
     print("✓ Cloudflare подключён")
 
-    bot_token, username = ask_bot_token()
-    gh_token = ask_github_token()
-
+    # Сервер разворачиваем до ввода ключей: если Cloudflare откажет, их не придётся вводить заново
     print("\nЗапускаю сервер бота. Если спросят про адрес workers.dev, придумайте любое имя.")
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "out.ndjson"
@@ -123,13 +121,18 @@ def main():
     if not api.startswith("https://"):
         api = "https://" + api
 
+    bot_token, username = ask_bot_token()
     session_secret = secrets.token_hex(32)
     payload = {
         "BOT_TOKEN": bot_token,
-        "GITHUB_TOKEN": gh_token,
         "SESSION_SECRET": session_secret,
         "OWNER_ID": owner,
     }
+    saved = wrangler("secret", "list", capture_output=True, text=True)
+    if saved.returncode == 0 and '"GITHUB_TOKEN"' in saved.stdout and "--github" not in sys.argv:
+        print("✓ Ключ GitHub уже сохранён (заменить: python3 bot/ustanovka.py --github)")
+    else:
+        payload["GITHUB_TOKEN"] = ask_github_token()
     if wrangler("secret", "bulk", input=json.dumps(payload), text=True).returncode:
         stop("Не удалось сохранить ключи в Cloudflare.")
 
