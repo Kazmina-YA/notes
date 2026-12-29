@@ -3,6 +3,9 @@
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  "kv_namespaces": [{ "binding": "SITE_FILES", "id": "5e649dc2bd2c42b0b35f77f4212b613b" }],
+  // Запасная сверка сайта с GitHub, если уведомление о публикации потерялось
+  "triggers": { "crons": ["*/10 * * * *"] },
   "vars": {
     "REPO": "Kazmina-YA/notes",
     "BRANCH": "main",

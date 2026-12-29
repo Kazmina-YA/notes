@@ -1693,8 +1693,8 @@
         if (data.pushed && data.publicUrl) {
           setStatus("Опубликовано", false);
           showToast(
-            "Опубликовано на GitHub Pages",
-            data.publicUrl + " (откроется через 30–60 секунд)",
+            "Опубликовано",
+            data.publicUrl + " (обновится примерно через минуту)",
             data.localUrl,
             data.publicUrl
           );

@@ -97,7 +97,64 @@ async function handleAuth(request, env) {
   });
 }
 
-async function handleGitHub(request, env, url) {
+/* Копия сайта в хранилище Cloudflare: её показывает site/public/_worker.js */
+const SITE_PATH = /^(?:index\.html|favicon\.ico|(?:posts|assets|studio)\/.+)$/;
+
+const github = (env, path, accept) =>
+  fetch(`${env.GITHUB_API || "https://api.github.com"}/repos/${env.REPO}${path}`, {
+    headers: {
+      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      Accept: accept || "application/vnd.github+json",
+      "User-Agent": "notes-editor",
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+  });
+
+async function refreshSite(env) {
+  const res = await github(env, `/git/trees/${env.BRANCH || "main"}?recursive=1`);
+  if (!res.ok) throw new Error(`GitHub: ${res.status}`);
+  const tree = await res.json();
+  if (tree.truncated) throw new Error("GitHub: неполный список файлов");
+  const files = {};
+  for (const item of tree.tree) {
+    if (item.type === "blob" && SITE_PATH.test(item.path)) files[item.path] = item.sha;
+  }
+  // Пустой список означал бы сбой, а не пустой сайт
+  if (!files["index.html"]) throw new Error("GitHub: нет index.html");
+  const next = JSON.stringify(files);
+  if (next !== (await env.SITE_FILES.get("manifest"))) {
+    await env.SITE_FILES.put("manifest", next);
+  }
+}
+
+// Отдаёт только файлы сайта: остальное в закрытом репозитории посторонним не видно
+async function handleBlob(env, sha, ctx) {
+  const files = (await env.SITE_FILES.get("manifest", "json")) || {};
+  if (!Object.values(files).includes(sha)) return new Response("not found", { status: 404 });
+  const saved = await env.SITE_FILES.get("b/" + sha, "arrayBuffer");
+  if (saved) return new Response(saved);
+  const res = await github(env, `/git/blobs/${sha}`, "application/vnd.github.raw+json");
+  if (!res.ok) return new Response("upstream error", { status: 502 });
+  const data = await res.arrayBuffer();
+  ctx.waitUntil(env.SITE_FILES.put("b/" + sha, data));
+  return new Response(data);
+}
+
+// GitHub сообщает о каждой публикации, в том числе с Мака
+async function handlePush(request, env, ctx) {
+  const body = await request.text();
+  const given = request.headers.get("X-Hub-Signature-256") || "";
+  if (
+    !env.GITHUB_HOOK_SECRET ||
+    !safeEqual(given, "sha256=" + hex(await hmac(env.GITHUB_HOOK_SECRET, body)))
+  ) {
+    return new Response("forbidden", { status: 403 });
+  }
+  ctx.waitUntil(refreshSite(env));
+  return new Response("ok");
+}
+
+async function handleGitHub(request, env, url, ctx) {
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer /, "");
   if (!(await checkToken(env, "session", token))) {
     return json(env, { message: "Вход истёк. Откройте редактор через бота ещё раз." }, 401);
@@ -123,6 +180,7 @@ async function handleGitHub(request, env, url) {
   if (upstream.status === 401) {
     return json(env, { message: "Токен GitHub истёк, его нужно обновить." }, 502);
   }
+  if (request.method === "PATCH" && upstream.ok) ctx.waitUntil(refreshSite(env));
   return new Response(upstream.body, {
     status: upstream.status,
     headers: {
@@ -177,7 +235,10 @@ async function handleWebhook(request, env) {
 }
 
 export default {
-  async fetch(request, baseEnv) {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(refreshSite(env));
+  },
+  async fetch(request, baseEnv, ctx) {
     const env = { ...baseEnv, requestOrigin: request.headers.get("Origin") };
     const url = new URL(request.url);
     if (request.method === "OPTIONS") {
@@ -187,11 +248,16 @@ export default {
       if (url.pathname === "/webhook" && request.method === "POST") {
         return await handleWebhook(request, env);
       }
+      if (url.pathname === "/push" && request.method === "POST") {
+        return await handlePush(request, env, ctx);
+      }
+      const blob = /^\/blob\/([0-9a-f]{40})$/.exec(url.pathname);
+      if (blob && request.method === "GET") return await handleBlob(env, blob[1], ctx);
       if (url.pathname === "/auth" && request.method === "POST") {
         return await handleAuth(request, env);
       }
       if (url.pathname === "/gh" || url.pathname.startsWith("/gh/")) {
-        return await handleGitHub(request, env, url);
+        return await handleGitHub(request, env, url, ctx);
       }
     } catch {
       return json(env, { message: "Ошибка сервера, попробуйте ещё раз." }, 500);

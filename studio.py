@@ -1119,7 +1119,7 @@ def run_git_publish(slug: str, title: str) -> tuple[bool, str]:
                 False,
                 f"Сохранено локально, но не удалось отправить на GitHub: {push_res.stderr.strip() or push_res.stdout.strip()}",
             )
-        return True, "Отправлено на GitHub Pages."
+        return True, "Опубликовано."
     except subprocess.TimeoutExpired:
         return False, "Сохранено локально, но отправка на GitHub заняла слишком много времени."
     except (OSError, subprocess.SubprocessError) as exc:

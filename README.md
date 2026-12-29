@@ -62,4 +62,6 @@ gh api -X POST repos/Kazmina-YA/ИМЯ-РЕПОЗИТОРИЯ/pages -f source='{
 
 ## Публичный адрес
 
-Блог открывается по адресу https://yana-blog.pages.dev. Его отдаёт `site/_worker.js` (Cloudflare Pages), который берёт страницы с GitHub Pages, поэтому GitHub Pages и открытый репозиторий должны оставаться включёнными. Обновить: `npx wrangler@4 pages deploy site --project-name yana-blog --branch main`.
+Блог открывается по адресу https://yana-blog.pages.dev. Его показывает `site/public/_worker.js` (Cloudflare Pages) из хранилища Cloudflare KV `blog-files`. Копию обновляет сервер бота `bot/worker.js`: сразу после публикации (уведомление GitHub на `/push`) и для надёжности каждые 10 минут. GitHub Pages для блога не нужен, репозиторий может быть закрытым.
+
+Обновить код: `cd bot && npx wrangler@4 deploy` и `cd site && npx wrangler@4 pages deploy --branch main`.

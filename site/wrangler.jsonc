@@ -1,0 +1,7 @@
+{
+  "name": "yana-blog",
+  "pages_build_output_dir": "./public",
+  "compatibility_date": "2026-12-01",
+  "kv_namespaces": [{ "binding": "SITE_FILES", "id": "5e649dc2bd2c42b0b35f77f4212b613b" }],
+  "services": [{ "binding": "EDITOR", "service": "notes-editor" }]
+}
