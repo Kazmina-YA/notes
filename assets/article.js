@@ -249,9 +249,137 @@
     }
   }
 
+  function initCarousels() {
+    var galleries = document.querySelectorAll("article:not(.studio-article) figure.gallery");
+    Array.prototype.forEach.call(galleries, function (figure) {
+      var track = figure.querySelector(".gallery-grid");
+      if (!track) return;
+      var imgs = Array.prototype.slice.call(track.querySelectorAll("img"));
+      if (imgs.length < 2) return;
+
+      var total = imgs.length;
+      var currentIndex = 0;
+
+      var wrapper = document.createElement("div");
+      wrapper.className = "tl-carousel";
+      wrapper.setAttribute("role", "region");
+      wrapper.setAttribute("aria-roledescription", "carousel");
+      wrapper.setAttribute("tabindex", "0");
+
+      figure.insertBefore(wrapper, track);
+      wrapper.appendChild(track);
+
+      imgs.forEach(function (img) {
+        var slide = document.createElement("div");
+        slide.className = "tl-carousel-slide";
+        track.insertBefore(slide, img);
+        slide.appendChild(img);
+      });
+
+      var counter = document.createElement("div");
+      counter.className = "tl-carousel-counter";
+      counter.setAttribute("aria-live", "polite");
+      counter.textContent = "1 / " + total;
+
+      var prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "tl-carousel-btn prev";
+      prevBtn.setAttribute("aria-label", "Предыдущее фото");
+      prevBtn.textContent = "‹";
+
+      var nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "tl-carousel-btn next";
+      nextBtn.setAttribute("aria-label", "Следующее фото");
+      nextBtn.textContent = "›";
+
+      wrapper.appendChild(counter);
+      wrapper.appendChild(prevBtn);
+      wrapper.appendChild(nextBtn);
+
+      var dotsWrap = document.createElement("div");
+      dotsWrap.className = "tl-carousel-dots";
+      var dots = [];
+      for (var i = 0; i < total; i++) {
+        (function (idx) {
+          var dot = document.createElement("button");
+          dot.type = "button";
+          dot.className = "tl-carousel-dot" + (idx === 0 ? " is-active" : "");
+          dot.setAttribute("aria-label", "Фото " + (idx + 1) + " из " + total);
+          dot.addEventListener("click", function () {
+            goTo(idx);
+          });
+          dots.push(dot);
+          dotsWrap.appendChild(dot);
+        })(i);
+      }
+
+      if (wrapper.nextSibling) {
+        figure.insertBefore(dotsWrap, wrapper.nextSibling);
+      } else {
+        figure.appendChild(dotsWrap);
+      }
+
+      function updateUi(idx) {
+        currentIndex = Math.max(0, Math.min(total - 1, idx));
+        counter.textContent = currentIndex + 1 + " / " + total;
+        prevBtn.disabled = currentIndex === 0;
+        nextBtn.disabled = currentIndex === total - 1;
+        dots.forEach(function (dot, dIdx) {
+          dot.classList.toggle("is-active", dIdx === currentIndex);
+          dot.setAttribute("aria-current", dIdx === currentIndex ? "true" : "false");
+        });
+      }
+
+      function goTo(idx) {
+        var target = Math.max(0, Math.min(total - 1, idx));
+        var width = track.clientWidth;
+        if (width > 0) {
+          track.scrollTo({ left: target * width, behavior: "smooth" });
+        }
+        updateUi(target);
+      }
+
+      prevBtn.addEventListener("click", function () {
+        goTo(currentIndex - 1);
+      });
+      nextBtn.addEventListener("click", function () {
+        goTo(currentIndex + 1);
+      });
+
+      wrapper.addEventListener("keydown", function (event) {
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          goTo(currentIndex - 1);
+        } else if (event.key === "ArrowRight") {
+          event.preventDefault();
+          goTo(currentIndex + 1);
+        }
+      });
+
+      var scrollTimer = null;
+      track.addEventListener("scroll", function () {
+        if (scrollTimer !== null) return;
+        scrollTimer = window.requestAnimationFrame(function () {
+          scrollTimer = null;
+          var width = track.clientWidth;
+          if (width > 0) {
+            var idx = Math.round(track.scrollLeft / width);
+            if (idx !== currentIndex) {
+              updateUi(idx);
+            }
+          }
+        });
+      });
+
+      updateUi(0);
+    });
+  }
+
   function init() {
     initTheme();
     initEditButton();
+    initCarousels();
     initLightbox();
   }
 
