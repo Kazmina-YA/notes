@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 540" width="800" height="540">
+  <rect width="800" height="540" fill="#f1f3f5" />
+  <rect x="52" y="52" width="696" height="436" fill="#ffffff" stroke="#dde1e6" stroke-width="2" />
+  <rect x="180" y="138" width="128" height="214" fill="#e4e6e9" />
+  <rect x="336" y="198" width="128" height="154" fill="#79828b" />
+  <rect x="492" y="112" width="128" height="240" fill="#1a1a1a" />
+  <line x1="140" y1="352" x2="660" y2="352" stroke="#1a1a1a" stroke-width="3" />
+  <text x="400" y="446" text-anchor="middle" font-family="Inter, -apple-system, sans-serif" font-size="22" font-weight="500" fill="#5c646d">detail-2.svg — колонка справа</text>
+</svg>

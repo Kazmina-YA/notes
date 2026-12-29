@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" width="1200" height="680">
+  <rect width="1200" height="680" fill="#f5f6f7" />
+  <rect x="64" y="64" width="1072" height="552" fill="#ffffff" stroke="#e4e6e9" stroke-width="2" />
+  <line x1="140" y1="186" x2="1060" y2="186" stroke="#e4e6e9" stroke-width="2" />
+  <rect x="140" y="120" width="220" height="18" fill="#1a1a1a" />
+  <rect x="140" y="152" width="130" height="10" fill="#79828b" />
+  <circle cx="980" cy="140" r="24" fill="none" stroke="#1a1a1a" stroke-width="3" />
+  <rect x="140" y="236" width="520" height="296" fill="#eceef1" />
+  <line x1="140" y1="532" x2="660" y2="236" stroke="#d0d4da" stroke-width="2" />
+  <line x1="140" y1="236" x2="660" y2="532" stroke="#d0d4da" stroke-width="2" />
+  <rect x="708" y="254" width="352" height="14" fill="#1a1a1a" />
+  <rect x="708" y="286" width="300" height="14" fill="#1a1a1a" />
+  <rect x="708" y="334" width="340" height="10" fill="#9aa2ab" />
+  <rect x="708" y="358" width="320" height="10" fill="#9aa2ab" />
+  <rect x="708" y="382" width="280" height="10" fill="#9aa2ab" />
+  <rect x="708" y="426" width="330" height="10" fill="#b8bfc7" />
+  <rect x="708" y="450" width="260" height="10" fill="#b8bfc7" />
+  <text x="400" y="394" text-anchor="middle" font-family="Inter, -apple-system, sans-serif" font-size="28" font-weight="600" fill="#4f565e">images/cover.svg</text>
+</svg>

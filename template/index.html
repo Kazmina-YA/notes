@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Заголовок статьи</title>
+    <meta name="description" content="Короткое описание статьи для поиска и превью ссылок." />
+
+    <!-- Open Graph для красивого превью в Telegram и соцсетях -->
+    <!-- Для обложки указывайте ПОЛНЫЙ адрес .jpg или .png, например:
+         https://kazmina-ya.github.io/имя-репозитория/posts/slug/images/cover.jpg -->
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Заголовок статьи" />
+    <meta property="og:description" content="Короткое описание статьи для поиска и превью ссылок." />
+    <!-- <meta property="og:image" content="https://kazmina-ya.github.io/имя-репозитория/posts/slug/images/cover.jpg" /> -->
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=PT+Serif:ital,wght@0,400;0,700;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../assets/style.css" />
+    <script src="../../assets/article.js" defer></script>
+  </head>
+  <body>
+    <div class="tl-page">
+      <header class="tl-topbar">
+        <a class="tl-back" href="../../">← Все статьи</a>
+        <button class="tl-theme-toggle" type="button" data-theme-toggle>Тёмная тема</button>
+      </header>
+
+      <article class="tl-article">
+        <h1>Заголовок статьи</h1>
+        <address>
+          <span>Яна</span>
+          <time datetime="2026-12-29">29 декабря 2026</time>
+        </address>
+
+        <p>
+          Вводный абзац. Напишите здесь основную мысль: зачем этот текст, что внутри и почему
+          его стоит прочитать. Ссылки внутри текста выглядят так:
+          <a href="https://example.com" target="_blank" rel="noopener">пример ссылки</a>.
+        </p>
+
+        <!-- Одиночное изображение (положите файл в папку images/ рядом с этим index.html).
+             Добавьте class="wide" к <figure>, чтобы картинка выходила чуть шире колонки.
+        <figure>
+          <img src="images/example.jpg" alt="Описание картинки" />
+          <figcaption>Подпись под картинкой</figcaption>
+        </figure>
+        -->
+
+        <h3>Подзаголовок раздела</h3>
+
+        <p>
+          Продолжение текста. Разбивайте длинные мысли на короткие абзацы, чтобы статью было
+          удобно читать и на компьютере, и с телефона.
+        </p>
+
+        <h4>Подзаголовок поменьше</h4>
+
+        <ul>
+          <li>Первый пункт списка</li>
+          <li>Второй пункт списка</li>
+          <li>Третий пункт списка</li>
+        </ul>
+
+        <blockquote>
+          <p>
+            Обычная цитата с вертикальной полосой слева — подходит для выдержек, примечаний
+            или чужих слов.
+          </p>
+        </blockquote>
+
+        <aside>Крупная вынесенная цитата по центру, как в Telegraph.</aside>
+
+        <!-- Галерея из 2 картинок (добавьте class="gallery cols-3" для трёх колонок):
+        <figure class="gallery">
+          <div class="gallery-grid">
+            <img src="images/photo-1.jpg" alt="Первое фото" />
+            <img src="images/photo-2.jpg" alt="Второе фото" />
+          </div>
+          <figcaption>Общая подпись для галереи</figcaption>
+        </figure>
+        -->
+
+        <hr />
+
+        <p>Пример блока кода или команды:</p>
+        <pre><code>./new-post.sh moya-statya "Моя новая статья"</code></pre>
+      </article>
+    </div>
+  </body>
+</html>

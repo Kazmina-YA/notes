@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Как устроена эта страница</title>
+    <meta
+      name="description"
+      content="Пример статьи в стиле Telegraph с локальными картинками, галереей, цитатами и тёмной темой."
+    />
+
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Как устроена эта страница" />
+    <meta
+      property="og:description"
+      content="Пример статьи в стиле Telegraph с локальными картинками, галереей, цитатами и тёмной темой."
+    />
+    <!-- После публикации на GitHub Pages добавьте абсолютную ссылку на .jpg или .png обложку:
+         <meta property="og:image" content="https://kazmina-ya.github.io/имя-репозитория/posts/example/images/cover.jpg" /> -->
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=PT+Serif:ital,wght@0,400;0,700;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../assets/style.css" />
+    <script src="../../assets/article.js" defer></script>
+  </head>
+  <body>
+    <div class="tl-page">
+      <header class="tl-topbar">
+        <a class="tl-back" href="../../">← Все статьи</a>
+        <button class="tl-theme-toggle" type="button" data-theme-toggle>Тёмная тема</button>
+      </header>
+
+      <article class="tl-article">
+        <h1>Как устроена эта страница</h1>
+        <address>
+          <span>Яна</span>
+          <time datetime="2026-12-29">29 декабря 2026</time>
+        </address>
+
+        <p>
+          Эта страница заменяет <a href="https://telegra.ph" target="_blank" rel="noopener">Telegraph</a>
+          там, где нужны свои картинки без сторонних фотохостингов. Все файлы лежат рядом со
+          статьёй в обычной папке — без базы данных, сборки и платных сервисов.
+        </p>
+
+        <figure class="wide">
+          <img src="images/cover.svg" alt="Схема макета страницы со статьёй и иллюстрацией" />
+          <figcaption>
+            Широкая иллюстрация (класс <code>wide</code>). Нажмите на неё, чтобы открыть крупно.
+          </figcaption>
+        </figure>
+
+        <h3>Что можно использовать в тексте</h3>
+
+        <p>
+          Здесь собраны привычные блоки для лонгридов, заметок, инструкций и подборок.
+          Типографика подстроена под комфортное чтение с компьютера и телефона, а переключатель
+          в правом верхнем углу запоминает светлую или тёмную тему в браузере.
+        </p>
+
+        <ul>
+          <li>Обычные и широкие картинки из локальной папки <code>images/</code></li>
+          <li>Галереи из двух или трёх изображений в ряд</li>
+          <li>Лайтбокс по клику или клавише Enter (закрывается по Esc или клику мимо)</li>
+          <li>Цитаты, списки, разделители и блоки кода</li>
+        </ul>
+
+        <blockquote>
+          <p>
+            Обычная цитата выделяется спокойной вертикальной линией слева и лёгким курсивом.
+          </p>
+        </blockquote>
+
+        <aside>Картинки хранятся прямо в репозитории и не зависят от внешних сервисов.</aside>
+
+        <h4>Пример галереи из двух иллюстраций</h4>
+
+        <p>
+          На широких экранах изображения встают рядом, а на узких экранах телефонов аккуратно
+          перестраиваются друг под друга.
+        </p>
+
+        <figure class="gallery">
+          <div class="gallery-grid">
+            <img src="images/detail-1.svg" alt="Геометрическая схема слева" />
+            <img src="images/detail-2.svg" alt="Геометрическая схема справа" />
+          </div>
+          <figcaption>Нажмите на любую из картинок, чтобы рассмотреть её на весь экран.</figcaption>
+        </figure>
+
+        <hr />
+
+        <h3>Как добавить новую статью</h3>
+
+        <p>Запустите скрипт из корня папки — он создаст готовый черновик и папку для картинок:</p>
+
+        <pre><code>./new-post.sh first-note "Моя первая заметка"</code></pre>
+
+        <p>
+          После этого положите нужные файлы в <code>posts/first-note/images/</code>, вставьте
+          их тегом <code>&lt;img src="images/..."&gt;</code> и добавьте ссылку на статью в
+          главный <code>index.html</code>.
+        </p>
+      </article>
+    </div>
+  </body>
+</html>

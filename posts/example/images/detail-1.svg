@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 540" width="800" height="540">
+  <rect width="800" height="540" fill="#f1f3f5" />
+  <rect x="52" y="52" width="696" height="436" fill="#ffffff" stroke="#dde1e6" stroke-width="2" />
+  <circle cx="290" cy="270" r="118" fill="#1a1a1a" />
+  <circle cx="470" cy="270" r="118" fill="none" stroke="#1a1a1a" stroke-width="4" />
+  <circle cx="510" cy="270" r="46" fill="#79828b" opacity="0.35" />
+  <text x="400" y="446" text-anchor="middle" font-family="Inter, -apple-system, sans-serif" font-size="22" font-weight="500" fill="#5c646d">detail-1.svg — колонка слева</text>
+</svg>
