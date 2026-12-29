@@ -390,14 +390,30 @@
     return "";
   }
 
+  // Название для списка и вкладки: у статьи без заголовка это её первые слова
+  function displayTitle(title, description, blocks) {
+    if (title) return title;
+    var text = computeExcerpt(blocks || []) || description || "";
+    if (text.length > 60) {
+      text =
+        text
+          .slice(0, 60)
+          .replace(/\s+\S*$/, "")
+          .replace(/[ ,.;:—…-]+$/, "") + "…";
+    }
+    return text || "Без заголовка";
+  }
+
   function renderArticleHtml(post, pagesBaseUrl) {
     var slug = post.slug;
-    var title = post.title || slug;
+    var title = post.title || "";
     var author = post.author || "Яна";
     var dateIso = normalizeDateIso(post.dateIso);
     var dateHuman = post.dateHuman || formatDateRu(dateIso);
     var blocks = Array.isArray(post.blocks) ? post.blocks : [];
     var description = post.description || computeExcerpt(blocks) || title;
+
+    var shownTitle = displayTitle(title, description, blocks);
 
     var ogImageUrl = findOgImageUrl(blocks, slug, pagesBaseUrl || "");
     var ogImageLine = ogImageUrl
@@ -506,14 +522,14 @@
       '    <meta charset="UTF-8" />\n' +
       '    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n' +
       "    <title>" +
-      escapeHtml(title) +
+      escapeHtml(shownTitle) +
       "</title>\n" +
       '    <meta name="description" content="' +
       escapeAttr(description) +
       '" />\n\n' +
       '    <meta property="og:type" content="article" />\n' +
       '    <meta property="og:title" content="' +
-      escapeAttr(title) +
+      escapeAttr(shownTitle) +
       '" />\n' +
       '    <meta property="og:description" content="' +
       escapeAttr(description) +
@@ -532,9 +548,7 @@
       '        <button class="tl-theme-toggle" type="button" data-theme-toggle>Тёмная тема</button>\n' +
       "      </header>\n\n" +
       '      <article class="tl-article">\n' +
-      "        <h1>" +
-      escapeHtml(title) +
-      "</h1>\n" +
+      (title ? "        <h1>" + escapeHtml(title) + "</h1>\n" : "") +
       "        <address>\n          <span>" +
       escapeHtml(author) +
       '</span>\n          <time datetime="' +
@@ -643,7 +657,7 @@
           var blocks = Array.isArray(data.blocks) ? data.blocks : [];
           return {
             slug: slug,
-            title: data.title || slug,
+            title: String(data.title || ""),
             author: data.author || "Яна",
             dateIso: dateIso,
             dateHuman: data.dateHuman || formatDateRu(dateIso),
@@ -874,11 +888,13 @@
               var parsed = parsePostHtml(rawHtml, slug, false);
               return {
                 slug: parsed.slug,
-                title: parsed.title,
+                title: displayTitle(parsed.title, parsed.description, parsed.blocks),
                 author: parsed.author,
                 dateIso: parsed.dateIso,
                 dateHuman: parsed.dateHuman,
-                excerpt: parsed.description || computeExcerpt(parsed.blocks),
+                excerpt: parsed.title
+                  ? parsed.description || computeExcerpt(parsed.blocks)
+                  : "",
               };
             })
             .catch(function () {
@@ -924,9 +940,6 @@
       );
     }
     var title = String(payload.title || "").trim();
-    if (!title) {
-      return Promise.reject(new Error("Введите заголовок статьи."));
-    }
 
     var author = String(payload.author || "").trim() || "Яна";
     var dateIso = normalizeDateIso(payload.dateIso);
@@ -1040,6 +1053,8 @@
       description = computeExcerpt(cleanBlocks) || title;
     }
 
+    var shownTitle = displayTitle(title, description, cleanBlocks);
+
     var articleHtml = renderArticleHtml(
       {
         slug: slug,
@@ -1073,11 +1088,11 @@
         });
         existingPosts.push({
           slug: slug,
-          title: title,
+          title: shownTitle,
           author: author,
           dateIso: dateIso,
           dateHuman: dateHuman,
-          excerpt: description,
+          excerpt: title ? description : "",
         });
         existingPosts.sort(function (a, b) {
           var cmp = String(b.dateIso || "").localeCompare(String(a.dateIso || ""));
@@ -1123,7 +1138,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            message: "Publish: " + title,
+            message: "Publish: " + shownTitle,
             tree: newTree.sha,
             parents: [commitSha],
           }),

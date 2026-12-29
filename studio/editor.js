@@ -52,7 +52,13 @@
     savedSelectionRange: null,
     dragCounter: 0,
     lastToastCopyUrl: "",
+    undo: [],
+    redo: [],
+    snapshot: null,
+    lastEdit: null,
+    rendered: false,
   };
+  var UNDO_LIMIT = 200;
 
   var el = {};
 
@@ -155,7 +161,119 @@
     }
   }
 
+  /* История правок для «Отменить» и «Вернуть» */
+  function cloneBlocks(blocks) {
+    return blocks.map(function (blk) {
+      var copy = Object.assign({}, blk);
+      if (Array.isArray(blk.items)) copy.items = blk.items.slice();
+      if (Array.isArray(blk.images)) {
+        copy.images = blk.images.map(function (im) {
+          return Object.assign({}, im);
+        });
+      }
+      return copy;
+    });
+  }
+
+  function takeSnapshot() {
+    return {
+      title: el.title.value,
+      author: el.author.value,
+      date: el.date.value,
+      slug: el.slug.value,
+      slugManual: state.slugManual,
+      description: el.description.value,
+      blocks: cloneBlocks(state.blocks),
+    };
+  }
+
+  function updateHistoryButtons() {
+    el.btnUndo.disabled = !state.undo.length;
+    el.btnRedo.disabled = !state.redo.length;
+  }
+
+  function resetHistory() {
+    state.undo = [];
+    state.redo = [];
+    state.lastEdit = null;
+    state.rendered = false;
+    state.snapshot = takeSnapshot();
+    updateHistoryButtons();
+  }
+
+  function recordHistory() {
+    var now = Date.now();
+    var last = state.lastEdit;
+    var field = document.activeElement;
+    // Набор текста подряд в одном поле отменяется одним шагом
+    var sameTyping = last && last.field === field && now - last.time < 800;
+    if (!sameTyping) {
+      state.undo.push(state.snapshot);
+      if (state.undo.length > UNDO_LIMIT) state.undo.shift();
+    }
+    state.redo = [];
+    state.snapshot = takeSnapshot();
+    // После вставки, удаления или переноса блока набор текста идёт новым шагом
+    state.lastEdit = state.rendered ? null : { field: field, time: now };
+    state.rendered = false;
+    updateHistoryButtons();
+  }
+
+  function stepHistory(from, to) {
+    if (!from.length) return;
+    var before = state.snapshot;
+    var snap = from.pop();
+    to.push(before);
+    state.snapshot = snap;
+    el.title.value = snap.title;
+    el.author.value = snap.author;
+    el.date.value = snap.date;
+    el.slug.value = snap.slug;
+    state.slugManual = snap.slugManual;
+    el.description.value = snap.description;
+    if (snap.description) el.descWrap.hidden = false;
+    state.blocks = cloneBlocks(snap.blocks);
+    state.activeBlockIndex = null;
+    hideFmtToolbar();
+    autoResize(el.title);
+    renderBlocks();
+    state.rendered = false;
+    state.dirty = true;
+    setStatus("Есть несохранённые правки", false);
+    saveDraftToStorage();
+    updateHistoryButtons();
+    showChangedBlock(before.blocks, snap.blocks);
+  }
+
+  // Показывает место, где что-то вернулось или исчезло
+  function showChangedBlock(before, after) {
+    var i = 0;
+    while (
+      i < before.length &&
+      i < after.length &&
+      JSON.stringify(before[i]) === JSON.stringify(after[i])
+    ) {
+      i++;
+    }
+    if (i === before.length && i === after.length) return;
+    var index = Math.min(i, after.length - 1);
+    state.activeBlockIndex = index;
+    var wrap = el.blocks.children[index];
+    wrap.scrollIntoView({ block: "nearest" });
+    var editable = wrap.querySelector(".studio-editable, textarea");
+    if (editable) focusEditableEnd(editable);
+  }
+
+  function undo() {
+    stepHistory(state.undo, state.redo);
+  }
+
+  function redo() {
+    stepHistory(state.redo, state.undo);
+  }
+
   function markDirty() {
+    recordHistory();
     state.dirty = true;
     setStatus("Есть несохранённые правки", false);
     saveDraftToStorage();
@@ -307,7 +425,7 @@
 
     var up = document.createElement("button");
     up.type = "button";
-    up.title = "Выше";
+    up.title = "Передвинуть выше";
     up.setAttribute("aria-label", "Переместить выше");
     up.textContent = "↑";
     up.disabled = index === 0;
@@ -322,7 +440,7 @@
 
     var down = document.createElement("button");
     down.type = "button";
-    down.title = "Ниже";
+    down.title = "Передвинуть ниже";
     down.setAttribute("aria-label", "Переместить ниже");
     down.textContent = "↓";
     down.disabled = index === state.blocks.length - 1;
@@ -450,10 +568,52 @@
     });
   }
 
+  function isMedia(blk) {
+    return (
+      Boolean(blk) &&
+      (blk.type === "figure" ||
+        blk.type === "gallery" ||
+        blk.type === "video" ||
+        blk.type === "hr")
+    );
+  }
+
+  // Кнопки вставки рядом с фото: туда нельзя поставить курсор и нажать Enter
+  function createInserter(index) {
+    var box = document.createElement("div");
+    box.className = "studio-inserter";
+    [
+      ["p", "+ Текст"],
+      ["figure", "+ Фото"],
+    ].forEach(function (item) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = item[1];
+      btn.addEventListener("click", function () {
+        addBlock(item[0], index);
+      });
+      box.appendChild(btn);
+    });
+    return box;
+  }
+
   function renderBlock(blk, index) {
     var wrap = document.createElement("div");
     wrap.className = "studio-block studio-block-" + blk.type;
     wrap.dataset.index = String(index);
+    if (isMedia(blk) || isMedia(state.blocks[index - 1])) {
+      wrap.classList.add("has-inserter");
+      wrap.appendChild(createInserter(index));
+    }
+    wrap.addEventListener("focusin", function (event) {
+      if (!event.target.closest(".studio-inserter")) state.activeBlockIndex = index;
+    });
+    wrap.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" || event.isComposing) return;
+      if (!event.target.classList.contains("studio-caption-input")) return;
+      event.preventDefault();
+      addBlock("p", index + 1);
+    });
     wrap.appendChild(createControls(index));
 
     if (blk.type === "p") {
@@ -798,6 +958,8 @@
   }
 
   function renderBlocks() {
+    state.lastEdit = null;
+    state.rendered = true;
     el.blocks.innerHTML = "";
     state.blocks.forEach(function (blk, idx) {
       el.blocks.appendChild(renderBlock(blk, idx));
@@ -950,8 +1112,8 @@
       : state.blocks.length;
   }
 
-  function addBlock(type) {
-    var insertAt = getInsertIndex();
+  function addBlock(type, at) {
+    var insertAt = typeof at === "number" ? at : getInsertIndex();
     if (type === "figure") {
       openFilePicker(function (urls) {
         if (!urls.length) return;
@@ -1044,7 +1206,9 @@
       var editable = wrap.querySelector(".studio-editable");
       if (editable) blk.html = editable.innerHTML;
     }
+    state.lastEdit = null;
     markDirty();
+    state.lastEdit = null;
   }
 
   function restoreSavedSelection() {
@@ -1258,8 +1422,17 @@
     );
   }
 
+  function hasContent() {
+    return (
+      Boolean(el.title.value.trim()) ||
+      state.blocks.some(function (blk) {
+        return JSON.stringify(blk) !== JSON.stringify(makeBlock(blk.type));
+      })
+    );
+  }
+
   function newPost(skipConfirm) {
-    if (!skipConfirm && state.blocks.length > 0 && el.title.value.trim()) {
+    if (!skipConfirm && hasContent()) {
       if (!window.confirm("Начать новую статью? Несохранённый черновик будет очищен.")) {
         return;
       }
@@ -1279,6 +1452,7 @@
     autoResize(el.title);
     renderBlocks();
     clearDraftStorage();
+    resetHistory();
     setStatus("Черновик", false);
     el.title.focus();
   }
@@ -1299,6 +1473,7 @@
       Array.isArray(post.blocks) && post.blocks.length ? post.blocks : [makeBlock("p")];
     autoResize(el.title);
     renderBlocks();
+    resetHistory();
     setStatus("Открыта: posts/" + post.slug, false);
   }
 
@@ -1393,9 +1568,8 @@
       return;
     }
     var title = (el.title.value || "").trim();
-    if (!title) {
-      setStatus("Введите заголовок статьи", true);
-      el.title.focus();
+    if (!hasContent()) {
+      setStatus("Статья пока пустая", true);
       return;
     }
     var slug = (el.slug.value || "").trim().toLowerCase();
@@ -1474,6 +1648,15 @@
       });
   }
 
+  function isEditorTarget(node) {
+    return (
+      node === document.body ||
+      el.editorRoot.contains(node) ||
+      node === el.btnUndo ||
+      node === el.btnRedo
+    );
+  }
+
   function bindEvents() {
     el.title.addEventListener("input", function () {
       autoResize(el.title);
@@ -1530,6 +1713,25 @@
     });
     el.btnNew.addEventListener("click", function () {
       newPost(false);
+    });
+    el.btnUndo.addEventListener("click", undo);
+    el.btnRedo.addEventListener("click", redo);
+    document.addEventListener("keydown", function (event) {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      // code, а не key: в русской раскладке на этой клавише «я»
+      if (event.code !== "KeyZ" && event.key.toLowerCase() !== "z") return;
+      if (el.editorRoot.hidden || !isEditorTarget(event.target)) return;
+      event.preventDefault();
+      if (event.shiftKey) redo();
+      else undo();
+    });
+    // «Отменить» из меню браузера или жестом на телефоне
+    document.addEventListener("beforeinput", function (event) {
+      if (event.inputType !== "historyUndo" && event.inputType !== "historyRedo") return;
+      if (!event.cancelable || !isEditorTarget(event.target)) return;
+      event.preventDefault();
+      if (event.inputType === "historyRedo") redo();
+      else undo();
     });
     el.btnSave.addEventListener("click", function () {
       saveOrPublish(false);
@@ -1819,6 +2021,8 @@
       btnExit: document.getElementById("btn-exit"),
       btnPosts: document.getElementById("btn-posts"),
       btnNew: document.getElementById("btn-new"),
+      btnUndo: document.getElementById("btn-undo"),
+      btnRedo: document.getElementById("btn-redo"),
       btnSave: document.getElementById("btn-save"),
       btnPublish: document.getElementById("btn-publish"),
       status: document.getElementById("studio-status"),
@@ -1886,6 +2090,7 @@
 
     autoResize(el.title);
     renderBlocks();
+    resetHistory();
     bindEvents();
 
     var locHost = window.location.hostname;

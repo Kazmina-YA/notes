@@ -30,6 +30,12 @@
       </div>
 
       <div class="studio-bar-group">
+        <button class="studio-btn" type="button" id="btn-undo" title="Отменить (Cmd+Z)" aria-label="Отменить" disabled>
+          ↶<span class="studio-btn-label">&nbsp;Отменить</span>
+        </button>
+        <button class="studio-btn" type="button" id="btn-redo" title="Вернуть (Shift+Cmd+Z)" aria-label="Вернуть" disabled>
+          ↷<span class="studio-btn-label">&nbsp;Вернуть</span>
+        </button>
         <button class="tl-theme-toggle" type="button" data-theme-toggle>Тёмная тема</button>
         <button class="studio-btn" type="button" id="btn-save">Сохранить</button>
         <button class="studio-btn studio-btn-primary" type="button" id="btn-publish">
@@ -137,7 +143,7 @@
           id="post-title"
           class="studio-title"
           rows="1"
-          placeholder="Заголовок статьи"
+          placeholder="Заголовок (необязательно)"
           aria-label="Заголовок статьи"
         ></textarea>
 
@@ -188,6 +194,7 @@
 
         <p class="studio-hint">
           Можно перетащить фото прямо сюда или вставить скриншот через Cmd+V.
+          Случайно удалили? Нажмите «Отменить» вверху или Cmd+Z.
         </p>
       </article>
     </main>

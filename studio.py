@@ -588,6 +588,16 @@ def compute_excerpt(blocks: list[dict], max_len: int = 160) -> str:
     return ""
 
 
+def display_title(title: str, description: str, blocks: list) -> str:
+    """Название для списка и вкладки: у статьи без заголовка это её первые слова."""
+    if title:
+        return title
+    text = compute_excerpt(blocks) or description
+    if len(text) > 60:
+        text = text[:60].rsplit(" ", 1)[0].rstrip(" ,.;:—-…") + "…"
+    return text or "Без заголовка"
+
+
 def read_post(slug: str, for_editor: bool = True) -> dict | None:
     if not SLUG_RE.match(slug):
         return None
@@ -603,6 +613,7 @@ def read_post(slug: str, for_editor: bool = True) -> dict | None:
             data = json.loads(json_text)
             if isinstance(data, dict):
                 data["slug"] = slug
+                data["title"] = str(data.get("title") or "")
                 data["dateIso"] = normalize_date_iso(data.get("dateIso"))
                 data["dateHuman"] = data.get("dateHuman") or format_date_ru(data["dateIso"])
                 data["author"] = data.get("author") or "Яна"
@@ -669,11 +680,11 @@ def list_all_posts() -> list[dict]:
         posts.append(
             {
                 "slug": data["slug"],
-                "title": data["title"],
+                "title": display_title(data["title"], excerpt, data.get("blocks", [])),
                 "author": data["author"],
                 "dateIso": data["dateIso"],
                 "dateHuman": data["dateHuman"],
-                "excerpt": excerpt,
+                "excerpt": excerpt if data["title"] else "",
             }
         )
     posts.sort(key=lambda p: (p["dateIso"], p["slug"]), reverse=True)
@@ -834,8 +845,8 @@ def render_article_html(
     blocks: list[dict],
     pages_base_url: str,
 ) -> str:
-    title_esc = html.escape(title, quote=True)
-    title_text = html.escape(title, quote=False)
+    title_esc = html.escape(display_title(title, description, blocks), quote=True)
+    h1_line = f"        <h1>{html.escape(title, quote=False)}</h1>\n" if title else ""
     author_text = html.escape(author, quote=False)
     date_iso_esc = html.escape(date_iso, quote=True)
     date_human_text = html.escape(date_human, quote=False)
@@ -970,8 +981,7 @@ def render_article_html(
       </header>
 
       <article class="tl-article">
-        <h1>{title_text}</h1>
-        <address>
+{h1_line}        <address>
           <span>{author_text}</span>
           <time datetime="{date_iso_esc}">{date_human_text}</time>
         </address>{body_html}
@@ -1214,9 +1224,6 @@ class StudioHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         title = str(body.get("title", "")).strip()
-        if not title:
-            self._send_json({"ok": False, "error": "Введите заголовок статьи."}, 400)
-            return
 
         author = str(body.get("author", "")).strip() or "Яна"
         date_iso = normalize_date_iso(body.get("dateIso"))
@@ -1336,7 +1343,7 @@ class StudioHandler(http.server.SimpleHTTPRequestHandler):
         pushed = False
         push_message = "Статья сохранена локально."
         if want_push:
-            pushed, push_message = run_git_publish(slug, title)
+            pushed, push_message = run_git_publish(slug, display_title(title, description, clean_blocks))
 
         public_url = f"{pages_base_url.rstrip('/')}/posts/{slug}/" if pages_base_url else ""
         self._send_json(

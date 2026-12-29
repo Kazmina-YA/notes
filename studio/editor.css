@@ -869,3 +869,53 @@
 .studio-auth-panel a.studio-btn-primary {
   color: var(--bg);
 }
+
+/* Вставка текста и фото рядом с картинками */
+.studio-inserter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+
+.studio-inserter button {
+  appearance: none;
+  border: 1px dashed var(--rule);
+  background: transparent;
+  color: var(--muted);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  padding: 7px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.studio-inserter button:hover {
+  color: var(--ink-strong);
+  border-color: var(--muted);
+  background-color: var(--surface);
+}
+
+/* Кнопки блока остаются у самого блока, под строкой вставки */
+@media (min-width: 961px) {
+  .has-inserter > .studio-block-controls {
+    top: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  .studio-btn-label {
+    display: none;
+  }
+
+  /* Тему можно сменить на странице статьи, а шапке нужно место */
+  .studio-bar .tl-theme-toggle {
+    display: none;
+  }
+
+  .studio-body {
+    padding-top: 124px;
+  }
+}
