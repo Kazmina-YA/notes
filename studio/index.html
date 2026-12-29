@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Редактор статей</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=PT+Serif:ital,wght@0,400;0,700;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../assets/style.css" />
+    <link rel="stylesheet" href="./editor.css" />
+    <script src="../assets/article.js" defer></script>
+    <script src="./editor.js" defer></script>
+  </head>
+  <body class="studio-body">
+    <header class="studio-bar">
+      <div class="studio-bar-group">
+        <button class="studio-btn" type="button" id="btn-posts" aria-expanded="false">
+          Мои статьи
+        </button>
+        <button class="studio-btn" type="button" id="btn-new">Новая статья</button>
+        <span class="studio-status" id="studio-status" aria-live="polite">Черновик</span>
+      </div>
+
+      <div class="studio-bar-group">
+        <button class="tl-theme-toggle" type="button" data-theme-toggle>Тёмная тема</button>
+        <button class="studio-btn" type="button" id="btn-save">Сохранить</button>
+        <button class="studio-btn studio-btn-primary" type="button" id="btn-publish">
+          Опубликовать
+        </button>
+      </div>
+    </header>
+
+    <aside class="studio-drawer" id="posts-drawer" hidden aria-label="Список статей">
+      <div class="studio-drawer-inner">
+        <div class="studio-drawer-header">
+          <h2>Мои статьи</h2>
+          <button class="studio-icon-btn" type="button" id="btn-close-drawer" aria-label="Закрыть">
+            ×
+          </button>
+        </div>
+        <div class="studio-drawer-note" id="repo-status-note"></div>
+        <ul class="studio-posts-list" id="posts-list"></ul>
+      </div>
+    </aside>
+    <div class="studio-backdrop" id="drawer-backdrop" hidden></div>
+
+    <div class="studio-offline" id="offline-banner" hidden>
+      <p>
+        Локальный сервер редактора сейчас не запущен. Откройте файл
+        <code>Открыть редактор.command</code> в папке сайта или запустите
+        <code>python3 studio.py</code>.
+      </p>
+      <a href="../">← Вернуться к статьям</a>
+    </div>
+
+    <div class="studio-toast" id="publish-toast" hidden role="status" aria-live="polite">
+      <div class="studio-toast-text">
+        <strong id="toast-title">Готово</strong>
+        <span id="toast-message"></span>
+      </div>
+      <div class="studio-toast-actions">
+        <a class="studio-btn" id="toast-local-link" href="#" target="_blank" rel="noopener">
+          Открыть статью
+        </a>
+        <button class="studio-btn studio-btn-primary" type="button" id="toast-copy-btn" hidden>
+          Скопировать ссылку
+        </button>
+        <button class="studio-icon-btn" type="button" id="toast-close" aria-label="Закрыть">
+          ×
+        </button>
+      </div>
+    </div>
+
+    <main class="tl-page studio-page" id="editor-root">
+      <article class="tl-article studio-article">
+        <textarea
+          id="post-title"
+          class="studio-title"
+          rows="1"
+          placeholder="Заголовок статьи"
+          aria-label="Заголовок статьи"
+        ></textarea>
+
+        <div class="studio-meta">
+          <label class="studio-meta-field">
+            <span class="studio-meta-label">Автор</span>
+            <input id="post-author" type="text" value="Яна" placeholder="Имя автора" />
+          </label>
+          <label class="studio-meta-field">
+            <span class="studio-meta-label">Дата</span>
+            <input id="post-date" type="date" />
+          </label>
+          <label class="studio-meta-field studio-meta-slug">
+            <span class="studio-meta-label">Адрес</span>
+            <span class="studio-slug-wrap">
+              <span>posts/</span>
+              <input id="post-slug" type="text" placeholder="moya-statya" spellcheck="false" />
+            </span>
+          </label>
+          <button class="studio-link-btn" type="button" id="btn-toggle-desc">
+            Описание для Telegram
+          </button>
+        </div>
+
+        <div class="studio-desc-wrap" id="desc-wrap" hidden>
+          <textarea
+            id="post-description"
+            class="studio-desc"
+            rows="2"
+            placeholder="Короткое описание для превью ссылки в Telegram (если оставить пустым — возьмётся первый абзац)"
+          ></textarea>
+        </div>
+
+        <div id="blocks" class="studio-blocks"></div>
+
+        <div class="studio-insert-bar" aria-label="Добавить блок">
+          <button type="button" data-add="p">+ Текст</button>
+          <button type="button" data-add="figure">+ Фото</button>
+          <button type="button" data-add="gallery">+ Галерея</button>
+          <button type="button" data-add="h3">+ Заголовок</button>
+          <button type="button" data-add="h4">+ Подзаголовок</button>
+          <button type="button" data-add="blockquote">+ Цитата</button>
+          <button type="button" data-add="aside">+ Выноска</button>
+          <button type="button" data-add="ul">+ Список</button>
+          <button type="button" data-add="pre">+ Код</button>
+          <button type="button" data-add="hr">+ Линия</button>
+        </div>
+
+        <p class="studio-hint">
+          Можно перетащить фото прямо сюда или вставить скриншот через Cmd+V.
+        </p>
+      </article>
+    </main>
+
+    <div class="studio-drop-overlay" id="drop-overlay" hidden>
+      <span>Отпустите, чтобы вставить фото в статью</span>
+    </div>
+
+    <div class="studio-fmt-toolbar" id="fmt-toolbar" hidden role="toolbar" aria-label="Форматирование">
+      <div class="studio-fmt-buttons" id="fmt-buttons">
+        <button type="button" data-fmt="bold" title="Жирный (Cmd+B)"><strong>B</strong></button>
+        <button type="button" data-fmt="italic" title="Курсив (Cmd+I)"><em>I</em></button>
+        <button type="button" data-fmt="code" title="Код"><code>&lt;/&gt;</code></button>
+        <button type="button" data-fmt="link" title="Ссылка (Cmd+K)">Ссылка</button>
+      </div>
+      <div class="studio-fmt-link-form" id="fmt-link-form" hidden>
+        <input
+          type="url"
+          id="fmt-link-input"
+          placeholder="https://..."
+          aria-label="Адрес ссылки"
+        />
+        <button type="button" id="fmt-link-apply">ОК</button>
+        <button type="button" id="fmt-link-cancel" aria-label="Отмена">×</button>
+      </div>
+    </div>
+
+    <input type="file" id="file-picker" accept="image/*" multiple hidden />
+  </body>
+</html>
